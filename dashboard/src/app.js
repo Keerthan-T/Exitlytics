@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Navbar from './Components/navbar';
 import Home from './Components/home';
 import Footer from './Components/footer';
 import ImportModal from './Components/importModal';
 import { calculateStockAnalytics } from './utils/tradeCalculations';
 import { parseGrowwExcel } from './utils/excelParser';
+import './styles/dashboard.css';
+import { classifyDashboardTrade, indexOrdersBySymbol } from './utils/ipoClassification';
+import { fetchMarketPrices } from './utils/marketApi';
 import { TEST_CMP } from './data/testCmp';
 import { SAMPLE_BROKER_CSV, SAMPLE_CMP_CSV } from './data/sampleData';
 
@@ -111,43 +114,122 @@ function buildPortfolioMetrics(trades) {
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
+  const [tradeScope, setTradeScope] = useState('all');
+  const [classOverrides, setClassOverrides] = useState({});
   const [tableFilter, setTableFilter] = useState('all');
   const [selectedId, setSelectedId] = useState('');
   const [rawTransactions, setRawTransactions] = useState([]);
   const [isExcelMode, setIsExcelMode] = useState(false);
   const [cmpData, setCmpData] = useState({});
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [marketSnapshot, setMarketSnapshot] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
+  const refreshRef = useRef(null);
   const [brokerFileName, setBrokerFileName] = useState('Zerodha_Trades_Q1.csv (demo)');
   const [cmpFileName, setCmpFileName] = useState('Demo CMP (sample)');
   const [priceSource, setPriceSource] = useState('Demo prices — not live');
   const [csvTrades, setCsvTrades] = useState(() => parseTrades(SAMPLE_BROKER_CSV, SAMPLE_CMP_CSV));
 
-  // Future market API only needs to update cmpData.
+  // Recompute all analytics when the imported transactions or price map changes.
   const trades = useMemo(() => isExcelMode
     ? calculateStockAnalytics(rawTransactions, cmpData).map(toDashboardTrade)
     : csvTrades, [isExcelMode, rawTransactions, cmpData, csvTrades]);
 
-  const summaryMetrics = useMemo(() => buildPortfolioMetrics(trades), [trades]);
+  const classifiedTrades = useMemo(() => {
+    const orders = indexOrdersBySymbol(rawTransactions);
+    return trades.map((trade) => classifyDashboardTrade(trade,
+      isExcelMode ? (orders.get(trade.symbol) || []) : null,
+      classOverrides[trade.id]));
+  }, [trades, rawTransactions, isExcelMode, classOverrides]);
+
+  const scopeCounts = useMemo(() => ({ all: classifiedTrades.length,
+    ipo: classifiedTrades.filter((t) => t.tradeKind === 'ipo').length,
+    stock: classifiedTrades.filter((t) => t.tradeKind === 'stock').length
+  }), [classifiedTrades]);
+  const scopedTrades = useMemo(() => tradeScope === 'all' ? classifiedTrades :
+    classifiedTrades.filter((t) => t.tradeKind === tradeScope), [classifiedTrades, tradeScope]);
+  const summaryMetrics = useMemo(() => buildPortfolioMetrics(scopedTrades), [scopedTrades]);
+
+  const changeScope = (scope) => {
+    setTradeScope(scope);
+    setSelectedId('');
+    setTableFilter('all');
+    setSearchQuery('');
+  };
+  const changeClassification = (id, value) => {
+    setClassOverrides((previous) => {
+      const next = { ...previous };
+      if (value === 'auto') delete next[id];
+      else next[id] = value;
+      return next;
+    });
+  };
 
   const filteredTrades = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return trades.filter((t) => {
+    return scopedTrades.filter((t) => {
       const matchesSearch = t.symbol.toLowerCase().includes(q) || (t.name || '').toLowerCase().includes(q);
       return matchesSearch && (tableFilter === 'all' || t.category === tableFilter);
     });
-  }, [trades, searchQuery, tableFilter]);
+  }, [scopedTrades, searchQuery, tableFilter]);
 
   // Never show a stock that is hidden by the current search/filter.
   const selectedTrade = filteredTrades.find((t) => t.id === selectedId) || filteredTrades[0];
+
+  const clearMarketSnapshot = () => {
+    // A reset or new import must never receive a late response for the old report.
+    refreshRef.current?.abort();
+    refreshRef.current = null;
+    setRefreshing(false);
+    setMarketSnapshot(null);
+    setRefreshError('');
+  };
+
+  const handleRefreshPrices = async () => {
+    if (!isExcelMode || !rawTransactions.length || refreshRef.current) return;
+    const controller = new AbortController();
+    refreshRef.current = controller;
+    setRefreshing(true);
+    setRefreshError('');
+    try {
+      const snapshot = await fetchMarketPrices(rawTransactions, controller.signal);
+      if (refreshRef.current !== controller) return;
+      // Replace, rather than merge: never mix real quotes with test prices.
+      setCmpData(snapshot.prices);
+      setMarketSnapshot(snapshot);
+      setCmpFileName('Yahoo Finance · daily close');
+      setPriceSource('Yahoo Finance — daily closing price, not live');
+    } catch (error) {
+      if (refreshRef.current !== controller) return;
+      setRefreshError(error instanceof TypeError
+        ? 'Cannot reach market backend. Start it with npm start and check the dashboard origin.'
+        : (error.message || 'Market refresh failed.'));
+    } finally {
+      if (refreshRef.current === controller) {
+        refreshRef.current = null;
+        setRefreshing(false);
+      }
+    }
+  };
+
+  const selectedQuote = marketSnapshot?.quotes[selectedTrade?.symbol];
+  const selectedPriceSource = marketSnapshot
+    ? selectedQuote
+      ? `Yahoo Finance · ${selectedQuote.ticker} · Close: ${selectedQuote.priceDate}`
+      : 'Yahoo Finance — closing price unavailable for this security'
+    : priceSource;
 
   const resetSelection = () => {
     setSelectedId('');
     setSearchQuery('');
     setTableFilter('all');
     setActiveTab('overview');
+    setTradeScope('all');
+    setClassOverrides({});
   };
 
-  // Import one Groww workbook. Actual prices will be populated by the backend later.
+  // Import locally; actual market prices are fetched only on explicit refresh.
   const handleExcelImport = async (file, { useTestPrices = false } = {}) => {
     if (!file || !/\.xlsx$/i.test(file.name)) {
       throw new Error('Select a Groww order history .xlsx file.');
@@ -158,16 +240,18 @@ export default function App() {
     if (!analytics.length) throw new Error('No valid stock analytics found.');
 
     // Only replace the existing dashboard after parsing and validation succeed.
+    clearMarketSnapshot();
     setRawTransactions(transactions);
     setCmpData(prices);
     setIsExcelMode(true);
     setBrokerFileName(file.name);
-    setCmpFileName(useTestPrices ? 'Test CMP (fictional)' : 'Not connected');
-    setPriceSource(useTestPrices ? 'Test CMP — fictional, not live' : 'Market prices unavailable — API not connected');
+    setCmpFileName(useTestPrices ? 'Test CMP (fictional)' : 'Not fetched');
+    setPriceSource(useTestPrices ? 'Test CMP — fictional, not live' : 'Market prices not fetched — use Refresh Prices');
     resetSelection();
   };
 
   const handleReset = () => {
+    clearMarketSnapshot();
     setRawTransactions([]);
     setCmpData({});
     setIsExcelMode(false);
@@ -185,6 +269,7 @@ export default function App() {
   const handleImport = (brokerText, cmpText, brokerName, cmpName) => {
     const parsed = parseTrades(brokerText, cmpText);
     if (!parsed.length) throw new Error('No valid trades found in the CSV file.');
+    clearMarketSnapshot();
     setCsvTrades(parsed);
     setRawTransactions([]);
     setCmpData({});
@@ -196,7 +281,7 @@ export default function App() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
+    <div className="tl-app">
       <Navbar searchQuery={searchQuery} setSearchQuery={setSearchQuery} onImportClick={handleImportClick} />
 
       {/* One Home component for both data sources. */}
@@ -207,8 +292,13 @@ export default function App() {
         onReset={handleReset} summaryMetrics={summaryMetrics}
         filteredTrades={filteredTrades} selectedTrade={selectedTrade}
         setSelectedId={setSelectedId} tableFilter={tableFilter}
-        setTableFilter={setTableFilter} priceSource={priceSource}
+        setTableFilter={setTableFilter} priceSource={selectedPriceSource}
+        marketRefreshEnabled={isExcelMode && rawTransactions.length > 0}
+        onRefreshPrices={handleRefreshPrices} refreshing={refreshing}
+        marketSnapshot={marketSnapshot} refreshError={refreshError}
         keyboardEnabled={!isImportModalOpen}
+        tradeScope={tradeScope} setTradeScope={changeScope} scopeCounts={scopeCounts}
+        onClassificationChange={changeClassification}
       />
       <Footer />
       {isImportModalOpen && (

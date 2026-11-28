@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-const COLORS = { BUY: '#10b981', SELL: '#ef4444', CMP: '#60a5fa' };
+import { makePriceScale } from '../utils/chartScale';
+
+const TYPES = ['BUY', 'SELL', 'CMP'];
+const pointClass = (type) => `tl-point-${TYPES.includes(type) ? type.toLowerCase() : 'neutral'}`;
 const fmt = (value) => `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 function dateLabel(value) {
@@ -31,18 +34,67 @@ function getLabelIndexes(count, plotWidth) {
     Math.round(i * (count - 1) / (visible - 1))));
 }
 
+// Place the tooltip beside the selected point, not in a fixed corner.
+// Prefer nearby positions that avoid data markers, line segments and axis labels.
+export function getTooltipPosition(active, coords, bounds, box) {
+  const { left, right, top, bottom } = bounds;
+  const w = box.width;
+  const h = box.height;
+  const gap = 12;
+  const clamp = (value, min, max) => Math.min(Math.max(min, max), Math.max(min, value));
+  const { x, y } = active;
+  const candidates = [
+    [x + gap, y - h / 2], [x - w - gap, y - h / 2],
+    [x - w / 2, y - h - gap], [x - w / 2, y + gap],
+    [x + gap, y - h - gap], [x - w - gap, y - h - gap],
+    [x + gap, y + gap], [x - w - gap, y + gap]
+  ];
+  let best = null;
+  for (const [cx, cy] of candidates) {
+    const px = clamp(cx, left, right - w);
+    const py = clamp(cy, top, bottom - h);
+    const contains = (a, b, margin = 0) =>
+      a >= px - margin && a <= px + w + margin && b >= py - margin && b <= py + h + margin;
+    const dx = Math.max(px - x, x - (px + w), 0);
+    const dy = Math.max(py - y, y - (py + h), 0);
+    let score = Math.hypot(dx, dy);
+    // The selected marker and its crosshair intersection must stay readable.
+    if (contains(x, y, 8)) score += 100000;
+    // Avoid obscuring other points or the plotted line when space permits.
+    for (let i = 0; i < coords.length; i++) {
+      const p = coords[i];
+      if (contains(p.x, p.y, 5)) score += 300;
+      if (i === 0) continue;
+      const a = coords[i - 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / 8));
+      for (let j = 0; j <= n; j++) {
+        const f = j / n;
+        if (contains(a.x + (p.x - a.x) * f, a.y + (p.y - a.y) * f, 2)) score += 12;
+      }
+    }
+    if (!best || score < best.score) best = { left: px, top: py, score };
+  }
+  return { left: best.left, top: best.top };
+}
+
 export default function PriceChart({
   title, subtitle, points = [], priceSource, size = 'normal', onActivate
 }) {
   const plotRef = useRef(null);
-  const [width, setWidth] = useState(440);
+  const tooltipRef = useRef(null);
+  const [tooltipBox, setTooltipBox] = useState({ width: 160, height: 56 });
+  const [dimensions, setDimensions] = useState({ width: 440, height: 195 });
+  const { width, height } = dimensions;
   const [activeIndex, setActiveIndex] = useState(null);
 
   // Measure the actual available width, rather than growing the SVG with data.
   useEffect(() => {
     const node = plotRef.current;
     if (!node) return undefined;
-    const measure = () => setWidth(Math.max(1, Math.round(node.clientWidth)));
+    const measure = () => {
+      const next = { width: Math.max(1, node.clientWidth), height: Math.max(1, node.clientHeight) };
+      setDimensions((old) => old.width === next.width && old.height === next.height ? old : next);
+    };
     measure();
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(measure);
@@ -55,19 +107,20 @@ export default function PriceChart({
 
   const valid = points.filter((p) => Number.isFinite(p.price) && p.price > 0);
   const compact = size === 'compact';
-  const height = size === 'expanded' ? 270 : compact ? 120 : 195;
-  const left = Math.min(46, width * 0.16);
+  const left = Math.min(58, width * 0.21);
   const right = Math.min(40, width * 0.14);
-  const top = compact ? 13 : 25;
+  const top = 19;
   const bottom = 39;
   const plotWidth = Math.max(1, width - left - right);
-  const plotHeight = height - top - bottom;
+  const plotHeight = Math.max(1, height - top - bottom);
   const prices = valid.map((p) => p.price);
   const min = valid.length ? Math.min(...prices) : 0;
   const max = valid.length ? Math.max(...prices) : 1;
-  const pad = Math.max((max - min) * 0.15, max * 0.025, 1);
-  const low = Math.max(0, min - pad);
-  const high = max + pad;
+  // Keep price bounds fixed while both chart heights animate.
+  const { low, high, ticks, step } = makePriceScale(min, max, 7);
+  // During the animation, omit only labels that would overlap vertically.
+  const tickStride = Math.max(1, Math.ceil((ticks.length - 1) * 16 / plotHeight));
+  const tickDecimals = Math.max(0, Math.ceil(-Math.log10(step)));
   const getY = (price) => top + (high - price) / (high - low) * plotHeight;
   const coords = valid.map((p, i) => ({
     ...p,
@@ -78,9 +131,34 @@ export default function PriceChart({
   const labelIndexes = getLabelIndexes(coords.length, plotWidth);
   const markerRadius = coords.length > 24 ? 2 : coords.length > 10 ? 3 : 4.5;
   const showPriceLabels = !compact && coords.length <= 3 &&
-    (coords.length <= 1 || plotWidth / (coords.length - 1) >= 66);
+    (coords.length <= 1 || plotWidth / (coords.length - 1) >= 96);
   const active = activeIndex == null ? null : coords[activeIndex] || null;
   const hasDates = coords.some((p) => p.date);
+
+  // Measure the real tooltip, including wrapped dates, as the chart animates.
+  useLayoutEffect(() => {
+    const node = tooltipRef.current;
+    if (!node) return;
+    const next = { width: node.offsetWidth, height: node.offsetHeight };
+    setTooltipBox((old) => old.width === next.width && old.height === next.height ? old : next);
+  }, [activeIndex, width, height, points, priceSource]);
+
+  const tooltipPosition = active ? getTooltipPosition(active, coords, {
+    left: left + 4,
+    right: width - 4,
+    top: 3,
+    bottom: Math.max(3 + tooltipBox.height, height - bottom - 4)
+  }, tooltipBox) : null;
+
+  // At the first/last point, align text inward so it never crosses the Y axis
+  // or the right edge. Middle labels stay centered over their markers.
+  function priceLabelPosition(p, i) {
+    const y = p.y - 10 < 11 ? p.y + 15 : p.y - 10;
+    if (coords.length === 1) return { x: p.x, y, textAnchor: 'middle' };
+    if (i === 0) return { x: p.x + 7, y, textAnchor: 'start' };
+    if (i === coords.length - 1) return { x: p.x - 7, y, textAnchor: 'end' };
+    return { x: p.x, y, textAnchor: 'middle' };
+  }
 
   // Any vertical position over the plot selects the closest transaction in X.
   function selectNearest(event) {
@@ -110,24 +188,24 @@ export default function PriceChart({
   }
 
   return (
-    <div className="rounded-3 border border-secondary p-3 tl-price-card" style={{ backgroundColor: '#0b0f19' }}>
+    <div className="rounded-3 border border-secondary p-3 tl-price-card tl-inner">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
         <h4 className="h6 text-light mb-0">{title}</h4>
         <div className="d-flex gap-2 small font-monospace">
-          {Object.entries(COLORS).filter(([type]) => valid.some((p) => p.type === type)).map(([type, color]) => (
-            <span key={type} style={{ color }}>● {type}</span>
+          {TYPES.filter((type) => valid.some((p) => p.type === type)).map((type) => (
+            <span key={type} className={pointClass(type)}>● {type}</span>
           ))}
         </div>
       </div>
       <p className="small text-secondary mb-1">{subtitle}</p>
 
-      <div ref={plotRef} className="tl-price-plot" style={{ height }}>
+      <div ref={plotRef} className={`tl-price-plot tl-plot-${size}`}>
         {!coords.length ? (
           <div className="d-flex h-100 align-items-center justify-content-center text-secondary small">No price data available.</div>
         ) : (
           <>
             <svg
-              width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none"
+              width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none"
               role="img" aria-label={`${title}. ${coords.length} points. Use Left and Right arrows to inspect prices.`}
               tabIndex={0} className="tl-price-svg"
               onPointerMove={(event) => { if (event.pointerType !== 'touch') selectNearest(event); }}
@@ -140,41 +218,41 @@ export default function PriceChart({
             >
               {/* A transparent background makes the entire chart interactive. */}
               <rect x="0" y="0" width={width} height={height} fill="transparent" />
-              {[0, 0.5, 1].map((fraction) => {
-                const value = low + (high - low) * fraction;
+              {ticks.map((value, index) => {
+                if (index % tickStride !== 0) return null;
                 const y = getY(value);
-                return <g key={fraction}>
-                  <line x1={left} x2={width - right} y1={y} y2={y} stroke="#1f2937" strokeDasharray="4 4" />
-                  <text x={left - 5} y={y + 3} fontSize="9" textAnchor="end" fill="#94a3b8">{Math.round(value)}</text>
+                return <g key={value}>
+                  <line x1={left} x2={width - right} y1={y} y2={y} className="tl-grid-line" />
+                  <text x={left - 5} y={y + 3} textAnchor="end" className="tl-axis-y">{value.toLocaleString('en-IN', { maximumFractionDigits: tickDecimals })}</text>
                 </g>;
               })}
               {coords.map((p, i) => {
                 if (i === 0) return null;
                 const prev = coords[i - 1];
                 const isCmp = p.type === 'CMP';
-                const stroke = isCmp ? '#3b82f6' : p.price >= prev.price ? '#10b981' : '#ef4444';
+                const strokeClass = isCmp ? 'tl-line-cmp' : p.price >= prev.price ? 'tl-line-up' : 'tl-line-down';
                 return <line key={`line-${i}`} x1={prev.x} y1={prev.y} x2={p.x} y2={p.y}
-                  stroke={stroke} strokeWidth="2" strokeDasharray={isCmp ? '5 5' : undefined} strokeLinecap="round" />;
+                  className={`tl-series-line ${strokeClass}`} />;
               })}
               {coords.map((p, i) => (
                 <g key={`point-${i}`}>
-                  <circle cx={p.x} cy={p.y} r={markerRadius} fill={COLORS[p.type] || '#94a3b8'} />
-                  {showPriceLabels && <text x={p.x} y={p.y - 10} textAnchor="middle" fill={COLORS[p.type] || '#94a3b8'} fontSize="10" fontWeight="bold">{fmt(p.price)}</text>}
+                  <circle cx={p.x} cy={p.y} r={markerRadius} className={pointClass(p.type)} />
+                  {showPriceLabels && i !== activeIndex && <text {...priceLabelPosition(p, i)} className={`tl-price-label ${pointClass(p.type)}`}>{fmt(p.price)}</text>}
                   {labelIndexes.has(i) && <>
-                    <text x={p.x} y={height - 22} textAnchor="middle" fill="#94a3b8" fontSize="10">{p.label}</text>
-                    <text x={p.x} y={height - 8} textAnchor="middle" fill="#94a3b8" fontSize="9">{p.type === 'CMP' ? 'Snapshot' : dateLabel(p.date)}</text>
+                    <text x={p.x} y={height - 22} textAnchor="middle" className="tl-axis-x">{p.label}</text>
+                    <text x={p.x} y={height - 8} textAnchor="middle" className="tl-axis-date">{p.type === 'CMP' ? 'Snapshot' : dateLabel(p.date)}</text>
                   </>}
                 </g>
               ))}
               {active && <g pointerEvents="none">
-                <line x1={active.x} x2={active.x} y1={top - 5} y2={height - bottom} stroke="#94a3b8" strokeDasharray="4 4" />
-                <line x1={left} x2={width - right} y1={active.y} y2={active.y} stroke="#475569" strokeDasharray="3 4" />
-                <circle cx={active.x} cy={active.y} r="6" fill={COLORS[active.type] || '#94a3b8'} stroke="#f1f5f9" strokeWidth="1.5" />
+                <line x1={active.x} x2={active.x} y1={top - 5} y2={height - bottom} className="tl-crosshair-x" />
+                <line x1={left} x2={width - right} y1={active.y} y2={active.y} className="tl-crosshair-y" />
+                <circle cx={active.x} cy={active.y} r="6" className={`tl-active-point ${pointClass(active.type)}`} />
               </g>}
             </svg>
             {active && (
-              <div className={`tl-chart-tooltip ${active.x > width / 2 ? 'tl-tooltip-left' : 'tl-tooltip-right'}`} role="status">
-                <div className="fw-semibold" style={{ color: COLORS[active.type] || '#f1f5f9' }}>{active.label} · {fmt(active.price)}</div>
+              <div ref={tooltipRef} className="tl-chart-tooltip" style={tooltipPosition} role="status">
+                <div className={`fw-semibold ${pointClass(active.type)}`}>{active.label} · {fmt(active.price)}</div>
                 {active.date && <div>{dateLabel(active.date)}{active.orderCount > 1 ? ' (midpoint)' : ''}</div>}
                 {active.qty != null && <div>Quantity: {active.qty}{active.orderCount != null ? ` · Orders: ${active.orderCount}` : ''}</div>}
                 {active.orderCount > 1 && active.startDate && active.endDate && <div>Period: {dateLabel(active.startDate)} – {dateLabel(active.endDate)}</div>}

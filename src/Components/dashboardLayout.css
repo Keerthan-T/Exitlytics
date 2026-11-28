@@ -1,0 +1,30 @@
+/* The chart determines the row height. The ledger scrolls inside the same height. */
+.tl-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+}
+.tl-ledger-column, .tl-chart-column, .tl-ledger-frame { min-width: 0; }
+.tl-ledger-card { display: flex; flex-direction: column; min-height: 0; }
+.tl-ledger-card .card-header { flex-shrink: 0; }
+.tl-ledger-scroll { flex: 1 1 auto; min-height: 0; max-height: 560px; overflow: auto; }
+.tl-ledger-scroll thead { position: sticky; top: 0; z-index: 2; }
+.tl-ledger-scroll th { background-color: #212529; }
+.tl-stock-select { color: inherit; text-align: left; font: inherit; }
+.tl-stock-select:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.tl-price-scroll { overflow-x: auto; min-width: 0; }
+.tl-price-scroll svg { display: block; }
+.tl-chart-column .card-body { min-width: 0; }
+
+@media (min-width: 992px) {
+  .tl-dashboard-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .tl-ledger-column { position: relative; }
+  .tl-ledger-frame { position: absolute; inset: 0; }
+  .tl-ledger-scroll { max-height: none; }
+  .tl-chart-column { min-height: 620px; }
+  .tl-chart-column > .card { min-height: 620px; }
+}
+@media (min-width: 992px) {
+  .tl-chart-column > .card { height: auto !important; }
+}

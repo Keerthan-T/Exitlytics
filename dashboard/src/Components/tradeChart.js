@@ -3,16 +3,14 @@ import { BrainCircuit } from 'lucide-react';
 import { formatINR } from '../utils/formatINR';
 import PriceChart from './priceChart';
 
-const PANEL_BG = '#111827';
-const INNER_BG = '#0b0f19';
 const fmtPrice = (v) => v == null || !Number.isFinite(v) ? 'N/A' : `₹${v.toFixed(2)}`;
 const fmtMoney = (v) => v == null ? 'N/A' : formatINR(v);
 const fmtPct = (v) => v == null ? 'N/A' : `${v.toFixed(2)}%`;
 const pnlClass = (v) => v == null || v === 0 ? 'text-secondary' : v > 0 ? 'text-success' : 'text-danger';
 
 function Metric({ label, value, color }) {
-  return <div className="col-6"><div className="rounded-2 border border-secondary p-2 h-100" style={{ backgroundColor: INNER_BG }}>
-    <div className="text-secondary" style={{ fontSize: '0.625rem' }}>{label}</div>
+  return <div className="col-6"><div className="rounded-2 border border-secondary p-2 h-100 tl-inner">
+    <div className="text-secondary tl-metric-label">{label}</div>
     <div className={`fw-bold ${color}`}>{value}</div>
   </div></div>;
 }
@@ -55,8 +53,8 @@ function ChartPair({ trade, priceSource }) {
   );
 }
 
-export default function TradeChart({ trade, priceSource }) {
-  if (!trade) return <div className="card h-100 rounded-4 border-secondary shadow-lg" style={{ backgroundColor: PANEL_BG }}><div className="card-body p-4 text-secondary">No matching stock. Clear the search or change the filter.</div></div>;
+export default function TradeChart({ trade, priceSource, onClassificationChange }) {
+  if (!trade) return <div className="card h-100 rounded-4 border-secondary shadow-lg tl-panel"><div className="card-body p-4 text-secondary">No matching stock. Clear the search or change the filter.</div></div>;
   const hasSales = trade.matchedSoldQty > 0;
   const complete = trade.status !== 'INCOMPLETE';
   // Comparable sold-share cost basis, not the historical average of all purchases.
@@ -71,12 +69,12 @@ export default function TradeChart({ trade, priceSource }) {
   else if (trade.lossAvoided > 0) assessment = 'The current price is below one or more recorded selling prices. The difference represents a hypothetical avoided decline.';
   else assessment = 'The current price is unchanged relative to recorded selling prices.';
   return (
-    <div className="card h-100 rounded-4 border-secondary shadow-lg" style={{ backgroundColor: PANEL_BG }}>
+    <div className="card h-100 rounded-4 border-secondary shadow-lg tl-panel">
       <div className="card-body p-3 p-xl-4 d-flex flex-column gap-3">
         <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 border-bottom border-secondary">
-          <div className="d-flex align-items-center gap-3" style={{ minWidth: 0 }}>
-            <span className="d-inline-flex align-items-center justify-content-center rounded-3 border border-warning bg-warning bg-opacity-10 text-warning fw-bold font-monospace flex-shrink-0" style={{ width: 40, height: 40, fontSize: '0.875rem' }}>{trade.symbol.substring(0, 2)}</span>
-            <div style={{ minWidth: 0 }}>
+          <div className="d-flex align-items-center gap-3 tl-min-width">
+            <span className="d-inline-flex align-items-center justify-content-center rounded-3 border border-warning bg-warning bg-opacity-10 text-warning fw-bold font-monospace flex-shrink-0 tl-chart-avatar">{trade.symbol.substring(0, 2)}</span>
+            <div className="tl-min-width">
               <h3 className="h6 fw-bold text-white mb-0">{trade.name}</h3>
               <p className="small text-secondary font-monospace mb-0">Buy: {fmtPrice(trade.averageBuyPrice)} | Exit: {fmtPrice(trade.averageSellPrice)} | CMP: {fmtPrice(trade.currentPrice)}</p>
               <p className="small text-secondary mb-0">{trade.totalBoughtQty} bought · {trade.totalSoldQty} sold · {trade.holdingQty} held</p>
@@ -87,11 +85,23 @@ export default function TradeChart({ trade, priceSource }) {
             <span className="small text-info">{trade.status}</span>
           </div>
         </div>
+        <div className="tl-classification">
+          <div className="small">
+            <strong>{trade.tradeKind === 'ipo' ? (trade.classificationManual ? 'IPO — manually classified' : 'Probable IPO') : (trade.classificationManual ? 'Regular stock — manually classified' : 'Regular stock / unclassified')}</strong>
+            <div className="text-secondary">{trade.classificationManual ? "Automatic result: " : ""}{trade.classificationReason}</div>
+          </div>
+          <label className="small text-secondary">Classification
+            <select className="form-select form-select-sm tl-class-select" value={trade.classificationManual ? trade.tradeKind : 'auto'}
+              onChange={(e) => onClassificationChange(trade.id, e.target.value)}>
+              <option value="auto">Automatic</option><option value="ipo">IPO</option><option value="stock">Regular stock</option>
+            </select>
+          </label>
+        </div>
         <div className="small text-warning">{priceSource}</div>
         <ChartPair key={trade.id} trade={trade} priceSource={priceSource} />
-        <div className="rounded-3 border border-secondary p-3 font-monospace small" style={{ backgroundColor: '#161f33' }}>
+        <div className="rounded-3 border border-secondary p-3 font-monospace small tl-assessment">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <span className="text-secondary d-flex align-items-center gap-2 fw-medium"><BrainCircuit size={16} color="#a78bfa" />{hasSales ? 'Selling Decision Assessment' : 'Holding Performance Assessment'}</span>
+            <span className="text-secondary d-flex align-items-center gap-2 fw-medium"><BrainCircuit size={16} className="tl-brain-icon" />{hasSales ? 'Selling Decision Assessment' : 'Holding Performance Assessment'}</span>
             <span className="fw-bold text-info">{efficiency == null ? 'Efficiency: N/A' : `${efficiency}% Efficiency`}</span>
           </div>
           <div className="row g-2 text-center mb-3">

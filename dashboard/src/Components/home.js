@@ -3,13 +3,13 @@ import SubNav from './subNav';
 import KpiCards from './kpiCards';
 import TradeTable from './tradeTable';
 import TradeChart from './tradeChart';
-import './dashboardLayout.css';
 
 export default function Home({
   activeTab, setActiveTab, tradesCount, brokerFileName, cmpFileName,
   onReset, summaryMetrics, filteredTrades, selectedTrade,
   setSelectedId, tableFilter, setTableFilter, priceSource,
-  keyboardEnabled = true
+  keyboardEnabled = true, tradeScope, setTradeScope, scopeCounts, onClassificationChange,
+  marketRefreshEnabled, onRefreshPrices, refreshing, marketSnapshot, refreshError
 }) {
   useEffect(() => {
     if (!keyboardEnabled) return;
@@ -31,13 +31,24 @@ export default function Home({
 
   return (
     <div className="container-fluid p-4">
-      <SubNav activeTab={activeTab} setActiveTab={setActiveTab} tradesCount={tradesCount} brokerFileName={brokerFileName} cmpFileName={cmpFileName} onReset={onReset} />
+      <SubNav activeTab={activeTab} setActiveTab={setActiveTab} tradesCount={tradesCount} brokerFileName={brokerFileName} cmpFileName={cmpFileName} onReset={onReset}
+        marketRefreshEnabled={marketRefreshEnabled} onRefreshPrices={onRefreshPrices}
+        refreshing={refreshing} marketSnapshot={marketSnapshot} refreshError={refreshError} />
+      <div className="tl-scope-bar mt-4">
+        <div className="tl-scope-tabs" role="group" aria-label="Trade type">
+          {[['all', 'All Trades'], ['ipo', 'IPO Trades'], ['stock', 'Regular Stocks']].map(([key, label]) => (
+            <button key={key} type="button" className={`tl-scope-tab ${tradeScope === key ? 'is-active' : ''}`}
+              aria-pressed={tradeScope === key} onClick={() => setTradeScope(key)}>{label} ({scopeCounts[key]})</button>
+          ))}
+        </div>
+        <span className="small text-secondary">IPO detection is estimated from cost and exit dates; use the ledger’s more options button to adjust a classification.</span>
+      </div>
       <div className="mt-4"><KpiCards summaryMetrics={summaryMetrics} /></div>
 
       <div className="tl-dashboard-grid mt-4">
         <div className="tl-ledger-column">
           <div className="tl-ledger-frame">
-            <TradeTable trades={filteredTrades} selectedId={selectedTrade?.id} onSelect={setSelectedId} tableFilter={tableFilter} setTableFilter={setTableFilter} />
+            <TradeTable trades={filteredTrades} selectedId={selectedTrade?.id} onSelect={setSelectedId} tableFilter={tableFilter} setTableFilter={setTableFilter} onClassificationChange={onClassificationChange} />
           </div>
         </div>
         <div className="tl-chart-column">

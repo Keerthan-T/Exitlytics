@@ -1,134 +1,38 @@
 import React from 'react';
 import { LineChart, Layers, FileSpreadsheet, FileText, RotateCcw } from 'lucide-react';
 
-export default function SubNav({
-  activeTab,
-  setActiveTab,
-  tradesCount,
-  brokerFileName,
-  cmpFileName,
-  onReset,
-}) {
-  const styles = {
-    wrapper: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: '16px',
-      borderBottom: '1px solid #1e293b',
-      paddingBottom: '12px',
-    },
-
-    /* ---- TABS ---- */
-    tabGroup: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '4px',
-      backgroundColor: '#111827',
-      padding: '4px',
-      borderRadius: '12px',
-      border: '1px solid #1e293b',
-    },
-    tabBase: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-      padding: '8px 16px',
-      borderRadius: '8px',
-      border: 'none',
-      fontSize: '12px',
-      fontWeight: '500',
-      cursor: 'pointer',
-      transition: 'all 0.2s ease',
-    },
-    tabActive: {
-      backgroundColor: '#2563eb',
-      color: '#ffffff',
-      fontWeight: '600',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-    },
-    tabInactive: {
-      backgroundColor: 'transparent',
-      color: '#94a3b8',
-    },
-
-    /* ---- FILE BADGES ---- */
-    badgeRow: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: '12px',
-      fontSize: '12px',
-      fontFamily: 'monospace',
-      color: '#94a3b8',
-    },
-    badge: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '6px',
-      backgroundColor: '#161f33',
-      padding: '6px 12px',
-      borderRadius: '8px',
-      border: '1px solid #1e293b',
-      color: '#cbd5e1',
-    },
-    badgeStrong: {
-      color: '#ffffff',
-      fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontWeight: '700',
-    },
-    resetBtn: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '4px',
-      background: 'none',
-      border: 'none',
-      color: '#94a3b8',
-      fontSize: '12px',
-      fontFamily: 'monospace',
-      cursor: 'pointer',
-    },
-  };
-
-  const tabStyle = (tabName) => ({
-    ...styles.tabBase,
-    ...(activeTab === tabName ? styles.tabActive : styles.tabInactive),
+export default function SubNav({ activeTab, setActiveTab, tradesCount, brokerFileName, cmpFileName, onReset,
+  marketRefreshEnabled, onRefreshPrices, refreshing, marketSnapshot, refreshError }) {
+  const dates = marketSnapshot ? [...new Set(Object.values(marketSnapshot.quotes).map(q => q.priceDate))].sort() : [];
+  const dateRange = dates.length > 1 ? `${dates[0]} – ${dates[dates.length - 1]}` : dates[0];
+  const fetchedAt = marketSnapshot && new Date(marketSnapshot.fetchedAt).toLocaleString('en-IN', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'
   });
-
   return (
-    <div style={styles.wrapper}>
-
-      {/* TAB SWITCHER */}
-      <div style={styles.tabGroup}>
-        <button style={tabStyle('overview')} onClick={() => setActiveTab('overview')}>
-          <LineChart size={14} />
-          <span>Dashboard Analytics</span>
+    <div className="tl-subnav">
+      <div className="tl-subnav-tabs">
+        <button type="button" className={`tl-subnav-tab ${activeTab === 'overview' ? 'is-active' : ''}`} onClick={() => setActiveTab('overview')}>
+          <LineChart size={14} /><span>Dashboard Analytics</span>
         </button>
-        <button style={tabStyle('journal')} onClick={() => setActiveTab('journal')}>
-          <Layers size={14} />
-          <span>Trade Journal ({tradesCount})</span>
+        <button type="button" className={`tl-subnav-tab ${activeTab === 'journal' ? 'is-active' : ''}`} onClick={() => setActiveTab('journal')}>
+          <Layers size={14} /><span>Trade Journal ({tradesCount})</span>
         </button>
       </div>
-
-      {/* FILE STATUS BADGES */}
-      <div style={styles.badgeRow}>
-        <span style={styles.badge}>
-          <FileSpreadsheet size={14} color="#10b981" />
-          Orders: <strong style={styles.badgeStrong}>{brokerFileName}</strong> ({tradesCount} trades)
-        </span>
-
-        <span style={styles.badge}>
-          <FileText size={14} color="#60a5fa" />
-          CMP Feed: <strong style={styles.badgeStrong}>{cmpFileName}</strong>
-        </span>
-
-        <button style={styles.resetBtn} onClick={onReset} title="Reset to default sample files">
-          <RotateCcw size={14} />
-          Reset Demo
-        </button>
+      <div className="tl-subnav-badges">
+        <span className="tl-subnav-badge"><FileSpreadsheet size={14} className="tl-point-buy" />Orders: <strong>{brokerFileName}</strong> ({tradesCount} trades)</span>
+        <span className="tl-subnav-badge"><FileText size={14} className="tl-point-cmp" />CMP source: <strong>{cmpFileName}</strong></span>
+        {marketRefreshEnabled && <button type="button" className="tl-market-refresh" onClick={onRefreshPrices} disabled={refreshing} aria-busy={refreshing}>
+          <RotateCcw size={14} className={refreshing ? 'tl-market-spin' : ''} />
+          {refreshing ? 'Fetching prices…' : 'Refresh Prices'}
+        </button>}
+        <button type="button" className="tl-subnav-reset" onClick={onReset} title="Reset to default sample files"><RotateCcw size={14} />Reset Demo</button>
       </div>
-
+      {marketRefreshEnabled && <div className="tl-market-status" aria-live="polite">
+        {refreshing && <span>Retrieving closing prices for all imported securities…</span>}
+        {marketSnapshot && <span>{marketSnapshot.pricedCount}/{marketSnapshot.requestedCount} priced · Market date: {dateRange} · Retrieved: {fetchedAt} IST</span>}
+        {!!marketSnapshot?.missing.length && <span className="tl-market-warning">Missing (N/A): {marketSnapshot.missing.map(item => item.symbol).join(', ')}</span>}
+        {refreshError && <span role="alert" className="tl-market-warning">{refreshError} Previous price state retained. Retry using Refresh Prices.</span>}
+      </div>}
     </div>
   );
 }

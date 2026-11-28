@@ -40,8 +40,8 @@ export default function TradeTable({ trades = [], selectedId, onSelect = () => {
   }, [selectedId, trades]);
 
   return (
-    <div className="card h-100 rounded-4 border-secondary shadow-lg overflow-hidden tl-ledger-card" style={{ backgroundColor: '#111827' }}>
-      <div className="card-header border-secondary d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3 p-3 p-sm-4" style={{ backgroundColor: '#0d1322' }}>
+    <div className="card h-100 rounded-4 border-secondary shadow-lg overflow-hidden tl-ledger-card tl-panel">
+      <div className="card-header border-secondary d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3 p-3 p-sm-4 tl-toolbar">
         <div>
           <h3 className="h6 fw-bold text-white d-flex align-items-center gap-2 mb-1"><Layers size={18} className="text-success" />Broker Orderbook Analytics Ledger</h3>
           <p className="small text-secondary mb-0">Select a stock to audit its trades · ↑ ↓ to switch</p>
@@ -51,7 +51,7 @@ export default function TradeTable({ trades = [], selectedId, onSelect = () => {
         </div>
       </div>
       <div className="table-responsive tl-ledger-scroll" ref={scrollRef}>
-        <table className="table table-dark table-hover align-middle mb-0 small font-monospace" style={{ whiteSpace: 'nowrap' }}>
+        <table className="table table-dark table-hover align-middle mb-0 small font-monospace tl-ledger-table">
           <thead ref={headerRef} className="text-uppercase text-secondary"><tr>
             <th scope="col" className="px-3 py-3">Stock</th>
             <th scope="col" className="px-3 py-3 text-end">Buy / Exit</th>
@@ -67,21 +67,22 @@ export default function TradeTable({ trades = [], selectedId, onSelect = () => {
               const verdict = VERDICT[t.category] || VERDICT.unknown;
               const realized = t.realizedPnL;
               return (
-                <tr key={t.id} ref={isSelected ? selectedRow : null} onClick={() => onSelect(t.id)} className={isSelected ? 'table-active' : ''} style={{ cursor: 'pointer' }}>
+                <tr key={t.id} ref={isSelected ? selectedRow : null} onClick={() => onSelect(t.id)} className={`tl-ledger-row ${isSelected ? 'table-active' : ''}`}>
                   <td className="px-3 py-3">
                     <div className="d-flex align-items-center gap-2">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-secondary bg-opacity-25 border border-secondary fw-bold text-white flex-shrink-0" style={{ width: 32, height: 32, fontSize: '0.75rem' }}>{t.symbol.substring(0, 2)}</span>
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-secondary bg-opacity-25 border border-secondary fw-bold text-white flex-shrink-0 tl-stock-avatar">{t.symbol.substring(0, 2)}</span>
                       <div>
                         <div className="fw-bold text-white font-sans d-flex align-items-center gap-2">
                           <button type="button" data-stock-select aria-pressed={isSelected} className="btn btn-link text-white text-decoration-none p-0 fw-bold tl-stock-select" onClick={(e) => { e.stopPropagation(); onSelect(t.id); }}>{t.symbol}</button>
                           {isSelected && <span className="badge bg-primary-subtle text-primary-emphasis">Active</span>}
                         </div>
-                        <div className="text-secondary font-sans" style={{ fontSize: '0.7rem' }}>{t.holdingQty ? `${t.holdingQty} held / ${t.totalSoldQty} sold` : `${t.totalSoldQty} shares sold`}</div>
-                        {t.status === 'PARTIALLY SOLD' && <div className="text-warning font-sans" style={{ fontSize: '0.65rem' }}>Partially sold</div>}
+                        <div className="text-secondary font-sans tl-stock-detail">{t.holdingQty ? `${t.holdingQty} held / ${t.totalSoldQty} sold` : `${t.totalSoldQty} shares sold`}</div>
+                        {t.tradeKind === 'ipo' && <div className="tl-stock-status text-info">{t.classificationManual ? 'IPO (manual)' : 'Probable IPO'}</div>}
+                        {t.status === 'PARTIALLY SOLD' && <div className="text-warning font-sans tl-stock-status">Partially sold</div>}
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-end"><div className="text-light">{price(t.averageBuyPrice)}</div><div className="text-secondary" style={{ fontSize: '0.7rem' }}>→ {price(t.averageSellPrice)}</div></td>
+                  <td className="px-3 py-3 text-end"><div className="text-light">{price(t.averageBuyPrice)}</div><div className="text-secondary tl-stock-detail">→ {price(t.averageSellPrice)}</div></td>
                   <td className="px-3 py-3 text-end fw-bold text-info">{price(t.currentPrice)}</td>
                   <td className={`px-3 py-3 text-end fw-bold ${realized > 0 ? 'text-success' : realized < 0 ? 'text-danger' : 'text-secondary'}`}>{signedMoney(realized)}</td>
                   <td className="px-3 py-3 text-end fw-bold text-warning">{money(t.missedProfit)}</td>

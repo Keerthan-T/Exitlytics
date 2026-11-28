@@ -4,10 +4,10 @@ import { formatINR } from '../utils/formatINR';
 
 function KpiCard({ label, value, valueClass, accent, icon: Icon, iconClass, badge, badgeClass, note }) {
   return (
-    <div className={`card h-100 rounded-4 shadow-lg border-secondary border-start border-4 ${accent}`} style={{ backgroundColor: '#111827' }}>
+    <div className={`card h-100 rounded-4 shadow-lg border-secondary border-start border-4 ${accent} tl-panel`}>
       <div className="card-body p-4">
         <div className="d-flex justify-content-between align-items-start gap-2">
-          <div><p className="small fw-semibold text-secondary text-uppercase mb-1" style={{ letterSpacing: '0.05em' }}>{label}</p><h3 className={`h2 fw-bold font-monospace mb-0 mt-1 ${valueClass}`}>{value}</h3></div>
+          <div><p className="small fw-semibold text-secondary text-uppercase mb-1 tl-kpi-label">{label}</p><h3 className={`h2 fw-bold font-monospace mb-0 mt-1 ${valueClass}`}>{value}</h3></div>
           <span className={`p-2 rounded-3 border ${iconClass}`}><Icon size={20} /></span>
         </div>
         <div className="mt-3 d-flex align-items-center flex-wrap gap-2 small"><span className={`font-monospace fw-semibold px-2 py-1 rounded ${badgeClass}`}>{badge}</span><span className="text-secondary">{note}</span></div>
