@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { makePriceScale } from '../utils/chartScale';
 
@@ -34,55 +34,10 @@ function getLabelIndexes(count, plotWidth) {
     Math.round(i * (count - 1) / (visible - 1))));
 }
 
-// Place the tooltip beside the selected point, not in a fixed corner.
-// Prefer nearby positions that avoid data markers, line segments and axis labels.
-export function getTooltipPosition(active, coords, bounds, box) {
-  const { left, right, top, bottom } = bounds;
-  const w = box.width;
-  const h = box.height;
-  const gap = 12;
-  const clamp = (value, min, max) => Math.min(Math.max(min, max), Math.max(min, value));
-  const { x, y } = active;
-  const candidates = [
-    [x + gap, y - h / 2], [x - w - gap, y - h / 2],
-    [x - w / 2, y - h - gap], [x - w / 2, y + gap],
-    [x + gap, y - h - gap], [x - w - gap, y - h - gap],
-    [x + gap, y + gap], [x - w - gap, y + gap]
-  ];
-  let best = null;
-  for (const [cx, cy] of candidates) {
-    const px = clamp(cx, left, right - w);
-    const py = clamp(cy, top, bottom - h);
-    const contains = (a, b, margin = 0) =>
-      a >= px - margin && a <= px + w + margin && b >= py - margin && b <= py + h + margin;
-    const dx = Math.max(px - x, x - (px + w), 0);
-    const dy = Math.max(py - y, y - (py + h), 0);
-    let score = Math.hypot(dx, dy);
-    // The selected marker and its crosshair intersection must stay readable.
-    if (contains(x, y, 8)) score += 100000;
-    // Avoid obscuring other points or the plotted line when space permits.
-    for (let i = 0; i < coords.length; i++) {
-      const p = coords[i];
-      if (contains(p.x, p.y, 5)) score += 300;
-      if (i === 0) continue;
-      const a = coords[i - 1];
-      const n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / 8));
-      for (let j = 0; j <= n; j++) {
-        const f = j / n;
-        if (contains(a.x + (p.x - a.x) * f, a.y + (p.y - a.y) * f, 2)) score += 12;
-      }
-    }
-    if (!best || score < best.score) best = { left: px, top: py, score };
-  }
-  return { left: best.left, top: best.top };
-}
-
 export default function PriceChart({
   title, subtitle, points = [], priceSource, size = 'normal', onActivate
 }) {
   const plotRef = useRef(null);
-  const tooltipRef = useRef(null);
-  const [tooltipBox, setTooltipBox] = useState({ width: 160, height: 56 });
   const [dimensions, setDimensions] = useState({ width: 440, height: 195 });
   const { width, height } = dimensions;
   const [activeIndex, setActiveIndex] = useState(null);
@@ -131,34 +86,9 @@ export default function PriceChart({
   const labelIndexes = getLabelIndexes(coords.length, plotWidth);
   const markerRadius = coords.length > 24 ? 2 : coords.length > 10 ? 3 : 4.5;
   const showPriceLabels = !compact && coords.length <= 3 &&
-    (coords.length <= 1 || plotWidth / (coords.length - 1) >= 96);
+    (coords.length <= 1 || plotWidth / (coords.length - 1) >= 66);
   const active = activeIndex == null ? null : coords[activeIndex] || null;
   const hasDates = coords.some((p) => p.date);
-
-  // Measure the real tooltip, including wrapped dates, as the chart animates.
-  useLayoutEffect(() => {
-    const node = tooltipRef.current;
-    if (!node) return;
-    const next = { width: node.offsetWidth, height: node.offsetHeight };
-    setTooltipBox((old) => old.width === next.width && old.height === next.height ? old : next);
-  }, [activeIndex, width, height, points, priceSource]);
-
-  const tooltipPosition = active ? getTooltipPosition(active, coords, {
-    left: left + 4,
-    right: width - 4,
-    top: 3,
-    bottom: Math.max(3 + tooltipBox.height, height - bottom - 4)
-  }, tooltipBox) : null;
-
-  // At the first/last point, align text inward so it never crosses the Y axis
-  // or the right edge. Middle labels stay centered over their markers.
-  function priceLabelPosition(p, i) {
-    const y = p.y - 10 < 11 ? p.y + 15 : p.y - 10;
-    if (coords.length === 1) return { x: p.x, y, textAnchor: 'middle' };
-    if (i === 0) return { x: p.x + 7, y, textAnchor: 'start' };
-    if (i === coords.length - 1) return { x: p.x - 7, y, textAnchor: 'end' };
-    return { x: p.x, y, textAnchor: 'middle' };
-  }
 
   // Any vertical position over the plot selects the closest transaction in X.
   function selectNearest(event) {
@@ -237,7 +167,7 @@ export default function PriceChart({
               {coords.map((p, i) => (
                 <g key={`point-${i}`}>
                   <circle cx={p.x} cy={p.y} r={markerRadius} className={pointClass(p.type)} />
-                  {showPriceLabels && i !== activeIndex && <text {...priceLabelPosition(p, i)} className={`tl-price-label ${pointClass(p.type)}`}>{fmt(p.price)}</text>}
+                  {showPriceLabels && <text x={p.x} y={p.y - 10} textAnchor="middle" className={`tl-price-label ${pointClass(p.type)}`}>{fmt(p.price)}</text>}
                   {labelIndexes.has(i) && <>
                     <text x={p.x} y={height - 22} textAnchor="middle" className="tl-axis-x">{p.label}</text>
                     <text x={p.x} y={height - 8} textAnchor="middle" className="tl-axis-date">{p.type === 'CMP' ? 'Snapshot' : dateLabel(p.date)}</text>
@@ -251,7 +181,7 @@ export default function PriceChart({
               </g>}
             </svg>
             {active && (
-              <div ref={tooltipRef} className="tl-chart-tooltip" style={tooltipPosition} role="status">
+              <div className={`tl-chart-tooltip ${active.x > width / 2 ? 'tl-tooltip-left' : 'tl-tooltip-right'}`} role="status">
                 <div className={`fw-semibold ${pointClass(active.type)}`}>{active.label} · {fmt(active.price)}</div>
                 {active.date && <div>{dateLabel(active.date)}{active.orderCount > 1 ? ' (midpoint)' : ''}</div>}
                 {active.qty != null && <div>Quantity: {active.qty}{active.orderCount != null ? ` · Orders: ${active.orderCount}` : ''}</div>}

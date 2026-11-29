@@ -53,7 +53,7 @@ function ChartPair({ trade, priceSource }) {
   );
 }
 
-export default function TradeChart({ trade, priceSource, onClassificationChange }) {
+export default function TradeChart({ trade, priceSource }) {
   if (!trade) return <div className="card h-100 rounded-4 border-secondary shadow-lg tl-panel"><div className="card-body p-4 text-secondary">No matching stock. Clear the search or change the filter.</div></div>;
   const hasSales = trade.matchedSoldQty > 0;
   const complete = trade.status !== 'INCOMPLETE';
@@ -84,18 +84,6 @@ export default function TradeChart({ trade, priceSource, onClassificationChange 
             <span className="small font-monospace bg-secondary bg-opacity-25 text-light border border-secondary rounded px-2 py-1">{trade.symbol}</span>
             <span className="small text-info">{trade.status}</span>
           </div>
-        </div>
-        <div className="tl-classification">
-          <div className="small">
-            <strong>{trade.tradeKind === 'ipo' ? (trade.classificationManual ? 'IPO — manually classified' : 'Probable IPO') : (trade.classificationManual ? 'Regular stock — manually classified' : 'Regular stock / unclassified')}</strong>
-            <div className="text-secondary">{trade.classificationManual ? "Automatic result: " : ""}{trade.classificationReason}</div>
-          </div>
-          <label className="small text-secondary">Classification
-            <select className="form-select form-select-sm tl-class-select" value={trade.classificationManual ? trade.tradeKind : 'auto'}
-              onChange={(e) => onClassificationChange(trade.id, e.target.value)}>
-              <option value="auto">Automatic</option><option value="ipo">IPO</option><option value="stock">Regular stock</option>
-            </select>
-          </label>
         </div>
         <div className="small text-warning">{priceSource}</div>
         <ChartPair key={trade.id} trade={trade} priceSource={priceSource} />

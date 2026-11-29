@@ -46,12 +46,12 @@ export async function fetchMarketPrices(transactions, signal) {
       const { symbol, exchange } = security;
       const quote = result.quotes[symbol];
       const price = result.prices[symbol];
-      if (!Number.isFinite(price) || price <= 0 || quote?.closePrice !== price || quote?.symbol !== symbol || quote?.exchange !== exchange || !/^\d{4}-\d{2}-\d{2}$/.test(quote?.priceDate || '')) {
+      if (!Number.isFinite(price) || price <= 0 || quote?.closePrice !== price || quote?.symbol !== symbol || quote?.exchange !== exchange || (quote?.isin || '') !== security.isin || !/^\d{4}-\d{2}-\d{2}$/.test(quote?.priceDate || '')) {
         missing.push({ symbol, reason: result.missing?.find(item => item.symbol === symbol)?.reason || 'No usable daily close' });
         continue;
       }
       prices[symbol] = price;
-      quotes[symbol] = quote;
+      quotes[symbol] = { ...quote, retrievedAt: result.fetchedAt };
     }
   }
   if (!Object.keys(prices).length) throw new Error('Yahoo Finance returned no usable prices. Existing dashboard prices were not changed.');

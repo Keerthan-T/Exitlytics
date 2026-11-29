@@ -3,13 +3,15 @@ import SubNav from './subNav';
 import KpiCards from './kpiCards';
 import TradeTable from './tradeTable';
 import TradeChart from './tradeChart';
+import IpoHistoryPanel from './ipoHistoryPanel';
 
 export default function Home({
   activeTab, setActiveTab, tradesCount, brokerFileName, cmpFileName,
   onReset, summaryMetrics, filteredTrades, selectedTrade,
   setSelectedId, tableFilter, setTableFilter, priceSource,
   keyboardEnabled = true, tradeScope, setTradeScope, scopeCounts, onClassificationChange,
-  marketRefreshEnabled, onRefreshPrices, refreshing, marketSnapshot, refreshError
+  marketRefreshEnabled, onRefreshPrices, refreshing, marketSnapshot, refreshError,
+  rawTransactions, isExcelMode
 }) {
   useEffect(() => {
     if (!keyboardEnabled) return;
@@ -55,6 +57,7 @@ export default function Home({
           <TradeChart trade={selectedTrade} priceSource={priceSource} />
         </div>
       </div>
+      <IpoHistoryPanel trade={selectedTrade} transactions={rawTransactions} enabled={isExcelMode} />
     </div>
   );
 }

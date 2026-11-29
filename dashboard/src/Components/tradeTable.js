@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Layers } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Layers, MoreHorizontal } from 'lucide-react';
 import { formatINR } from '../utils/formatINR';
 
 const FILTERS = [
@@ -18,10 +18,16 @@ const price = (v) => v == null || !Number.isFinite(v) ? 'N/A' : `₹${v.toFixed(
 const money = (v) => v == null ? 'N/A' : formatINR(v);
 const signedMoney = (v) => v == null ? 'N/A' : `${v > 0 ? '+' : ''}${formatINR(v)}`;
 
-export default function TradeTable({ trades = [], selectedId, onSelect = () => {}, tableFilter = 'all', setTableFilter = () => {} }) {
+export default function TradeTable({ trades = [], selectedId, onSelect = () => {}, tableFilter = 'all', setTableFilter = () => {}, onClassificationChange = () => {} }) {
   const scrollRef = useRef(null);
   const selectedRow = useRef(null);
   const headerRef = useRef(null);
+  const [classificationOpen, setClassificationOpen] = useState(false);
+  const activeTrade = trades.find((trade) => trade.id === selectedId);
+
+  // Close the small editor when keyboard navigation, search, or tabs change the selection.
+  useEffect(() => { setClassificationOpen(false); }, [selectedId]);
+
 
   // Scroll only the table, not the entire webpage.
   useEffect(() => {
@@ -46,10 +52,44 @@ export default function TradeTable({ trades = [], selectedId, onSelect = () => {
           <h3 className="h6 fw-bold text-white d-flex align-items-center gap-2 mb-1"><Layers size={18} className="text-success" />Broker Orderbook Analytics Ledger</h3>
           <p className="small text-secondary mb-0">Select a stock to audit its trades · ↑ ↓ to switch</p>
         </div>
-        <div className="btn-group btn-group-sm" role="group" aria-label="Filter trades">
-          {FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={tableFilter === f.key} className={`btn ${tableFilter === f.key ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}`} onClick={() => setTableFilter(f.key)}>{f.label}</button>)}
+        <div className="tl-ledger-actions">
+          <div className="btn-group btn-group-sm" role="group" aria-label="Filter trades">
+            {FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={tableFilter === f.key} className={`btn ${tableFilter === f.key ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}`} onClick={() => setTableFilter(f.key)}>{f.label}</button>)}
+          </div>
+          <button type="button" className="tl-class-menu-button"
+            title="Change selected stock classification" aria-label="Change selected stock classification"
+            aria-expanded={classificationOpen && Boolean(activeTrade)} aria-controls={classificationOpen && activeTrade ? 'tl-ledger-classification' : undefined}
+            disabled={!activeTrade} onClick={() => setClassificationOpen((open) => !open)}>
+            <MoreHorizontal size={18} aria-hidden="true" />
+          </button>
         </div>
       </div>
+      {classificationOpen && activeTrade && (
+        <div id="tl-ledger-classification" className="tl-classification-editor" onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            setClassificationOpen(false);
+            event.preventDefault();
+          }
+        }}>
+          <div className="tl-classification-copy">
+            <div><strong>{activeTrade.symbol}</strong> · {activeTrade.tradeKind === 'ipo' ? 'IPO' : 'Regular stock'}</div>
+            <div className="tl-classification-reason">{activeTrade.classificationReason}</div>
+          </div>
+          <label className="tl-classification-field">
+            <span className="visually-hidden">Classification for {activeTrade.symbol}</span>
+            <select className="form-select form-select-sm tl-class-select"
+              value={activeTrade.classificationManual ? activeTrade.tradeKind : 'auto'}
+              onChange={(event) => {
+                onClassificationChange(activeTrade.id, event.target.value);
+                setClassificationOpen(false);
+              }}>
+              <option value="auto">Automatic</option>
+              <option value="ipo">IPO</option>
+              <option value="stock">Regular stock</option>
+            </select>
+          </label>
+        </div>
+      )}
       <div className="table-responsive tl-ledger-scroll" ref={scrollRef}>
         <table className="table table-dark table-hover align-middle mb-0 small font-monospace tl-ledger-table">
           <thead ref={headerRef} className="text-uppercase text-secondary"><tr>

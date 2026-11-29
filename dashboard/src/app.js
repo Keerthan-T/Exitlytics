@@ -8,6 +8,7 @@ import { parseGrowwExcel } from './utils/excelParser';
 import './styles/dashboard.css';
 import { classifyDashboardTrade, indexOrdersBySymbol } from './utils/ipoClassification';
 import { fetchMarketPrices } from './utils/marketApi';
+import { resolveMarketSnapshot } from './utils/marketCache';
 import { TEST_CMP } from './data/testCmp';
 import { SAMPLE_BROKER_CSV, SAMPLE_CMP_CSV } from './data/sampleData';
 
@@ -193,12 +194,14 @@ export default function App() {
     setRefreshing(true);
     setRefreshError('');
     try {
-      const snapshot = await fetchMarketPrices(rawTransactions, controller.signal);
+      const fresh = await fetchMarketPrices(rawTransactions, controller.signal);
       if (refreshRef.current !== controller) return;
-      // Replace, rather than merge: never mix real quotes with test prices.
+      const snapshot = resolveMarketSnapshot(rawTransactions, fresh);
+      if (!snapshot) throw new Error('No usable market prices returned.');
+      // Only real provider quotes are eligible for the cache; test prices never merge.
       setCmpData(snapshot.prices);
       setMarketSnapshot(snapshot);
-      setCmpFileName('Yahoo Finance · daily close');
+      setCmpFileName(snapshot.cachedSymbols.length ? 'Yahoo Finance · includes cached closes' : 'Yahoo Finance · daily close');
       setPriceSource('Yahoo Finance — daily closing price, not live');
     } catch (error) {
       if (refreshRef.current !== controller) return;
@@ -216,7 +219,7 @@ export default function App() {
   const selectedQuote = marketSnapshot?.quotes[selectedTrade?.symbol];
   const selectedPriceSource = marketSnapshot
     ? selectedQuote
-      ? `Yahoo Finance · ${selectedQuote.ticker} · Close: ${selectedQuote.priceDate}`
+      ? `Yahoo Finance · ${selectedQuote.ticker} · Close: ${selectedQuote.priceDate}${marketSnapshot.cachedSymbols.includes(selectedTrade.symbol) ? " · Cached" : ""}`
       : 'Yahoo Finance — closing price unavailable for this security'
     : priceSource;
 
@@ -235,7 +238,8 @@ export default function App() {
       throw new Error('Select a Groww order history .xlsx file.');
     }
     const transactions = await parseGrowwExcel(file);
-    const prices = useTestPrices ? TEST_CMP : {};
+    const cached = useTestPrices ? null : resolveMarketSnapshot(transactions);
+    const prices = useTestPrices ? TEST_CMP : (cached?.prices || {});
     const analytics = calculateStockAnalytics(transactions, prices);
     if (!analytics.length) throw new Error('No valid stock analytics found.');
 
@@ -243,10 +247,11 @@ export default function App() {
     clearMarketSnapshot();
     setRawTransactions(transactions);
     setCmpData(prices);
+    setMarketSnapshot(cached);
     setIsExcelMode(true);
     setBrokerFileName(file.name);
-    setCmpFileName(useTestPrices ? 'Test CMP (fictional)' : 'Not fetched');
-    setPriceSource(useTestPrices ? 'Test CMP — fictional, not live' : 'Market prices not fetched — use Refresh Prices');
+    setCmpFileName(useTestPrices ? 'Test CMP (fictional)' : cached ? 'Yahoo Finance · cached daily close' : 'Not fetched');
+    setPriceSource(useTestPrices ? 'Test CMP — fictional, not live' : cached ? 'Yahoo Finance — cached closing prices, not live' : 'Market prices not fetched — use Refresh Prices');
     resetSelection();
   };
 
@@ -296,6 +301,7 @@ export default function App() {
         marketRefreshEnabled={isExcelMode && rawTransactions.length > 0}
         onRefreshPrices={handleRefreshPrices} refreshing={refreshing}
         marketSnapshot={marketSnapshot} refreshError={refreshError}
+        rawTransactions={rawTransactions} isExcelMode={isExcelMode}
         keyboardEnabled={!isImportModalOpen}
         tradeScope={tradeScope} setTradeScope={changeScope} scopeCounts={scopeCounts}
         onClassificationChange={changeClassification}

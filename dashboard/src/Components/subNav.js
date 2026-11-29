@@ -8,6 +8,10 @@ export default function SubNav({ activeTab, setActiveTab, tradesCount, brokerFil
   const fetchedAt = marketSnapshot && new Date(marketSnapshot.fetchedAt).toLocaleString('en-IN', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'
   });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const part = type => today.find(p => p.type === type).value;
+  const todayISO = `${part('year')}-${part('month')}-${part('day')}`;
+  const oldestAge = dates.length ? Math.max(0, Math.floor((Date.parse(todayISO) - Date.parse(dates[0])) / 86400000)) : 0;
   return (
     <div className="tl-subnav">
       <div className="tl-subnav-tabs">
@@ -29,7 +33,9 @@ export default function SubNav({ activeTab, setActiveTab, tradesCount, brokerFil
       </div>
       {marketRefreshEnabled && <div className="tl-market-status" aria-live="polite">
         {refreshing && <span>Retrieving closing prices for all imported securities…</span>}
-        {marketSnapshot && <span>{marketSnapshot.pricedCount}/{marketSnapshot.requestedCount} priced · Market date: {dateRange} · Retrieved: {fetchedAt} IST</span>}
+        {marketSnapshot && <span>{marketSnapshot.pricedCount}/{marketSnapshot.requestedCount} priced · Market date: {dateRange} · Latest retrieval: {fetchedAt} IST · Oldest close: {oldestAge} calendar day(s) old</span>}
+        {!!marketSnapshot?.cachedSymbols.length && <span className="tl-market-warning">{marketSnapshot.cachedSymbols.length} cached · {marketSnapshot.freshCount} newly fetched. Saved prices may be outdated.</span>}
+        {marketSnapshot?.cacheWriteFailed && <span className="tl-market-warning">Browser storage unavailable; new prices are shown but may not persist.</span>}
         {!!marketSnapshot?.missing.length && <span className="tl-market-warning">Missing (N/A): {marketSnapshot.missing.map(item => item.symbol).join(', ')}</span>}
         {refreshError && <span role="alert" className="tl-market-warning">{refreshError} Previous price state retained. Retry using Refresh Prices.</span>}
       </div>}

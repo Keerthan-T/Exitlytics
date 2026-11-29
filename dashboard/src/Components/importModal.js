@@ -145,7 +145,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
                   <span className="fw-semibold small">Market prices</span>
                   <span className="badge bg-secondary">On-demand retrieval</span>
                 </div>
-                <p className="small text-secondary mb-3">After importing, click Refresh Prices to retrieve the latest available daily closing prices from Yahoo Finance. Until then, CMP-dependent metrics show N/A.</p>
+                <p className="small text-secondary mb-3">Saved Yahoo Finance closing prices are reused for matching securities. Click Refresh Prices to fetch new data. Securities without saved prices show N/A.</p>
                 <div className="form-check">
                   <input id="tl-test-prices" className="form-check-input" type="checkbox" checked={useTestPrices}
                     disabled={busy} onChange={(event) => setUseTestPrices(event.target.checked)} />
