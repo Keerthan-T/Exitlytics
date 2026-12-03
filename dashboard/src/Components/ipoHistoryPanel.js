@@ -3,6 +3,7 @@ import { buildSecurities } from '../utils/marketApi';
 import { fetchExitHistory } from '../utils/historyApi';
 import { readHistoryCache, saveHistoryCache } from '../utils/historyCache';
 import { buildExitPlan, analyzeExitHistory } from '../utils/exitAnalysis';
+import HistoricalExitChart from './historicalExitChart';
 
 const money = value => value == null ? 'N/A' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value);
 const pct = value => value == null ? 'N/A' : `${value.toFixed(1)}%`;
@@ -91,6 +92,7 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
               </tbody>
             </table>
           </div>}
+          <HistoricalExitChart key={plan.key} plan={plan} history={entry.history} analysis={analysis} transactions={transactions} trade={trade} />
           <p className="small text-secondary mt-3 mb-1">* Hypothetical gross amounts, calculated separately for each sale and summed. Peaks or troughs can occur on different days; they are not necessarily executable or attainable together. Positive later-close difference means waiting would have produced more sale proceeds; negative means less.</p>
           <p className="small text-secondary mb-0">Exit percentile compares the sale price against subsequent observed closes (ties count half), weighted by shares sold. Higher means a relatively higher exit price, not proof of a better decision. Sale-day candles are excluded. Incomplete horizons are marked To date. Missing sessions, corporate actions (including splits after the requested range) and provider revisions may affect comparisons; dividends, charges and taxes are excluded.</p>
         </>}
