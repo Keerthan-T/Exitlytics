@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildSecurities } from '../utils/marketApi';
 import { fetchExitHistory } from '../utils/historyApi';
+import { readHistoryCache, saveHistoryCache } from '../utils/historyCache';
 import { buildExitPlan, analyzeExitHistory } from '../utils/exitAnalysis';
 
 const money = value => value == null ? 'N/A' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value);
@@ -13,9 +14,12 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
   const securities = useMemo(() => buildSecurities(transactions).securities, [transactions]);
   const security = securities.find(s => s.symbol === trade?.symbol);
   const plan = enabled ? buildExitPlan(trade, transactions, security) : null;
-  const entry = plan ? entries[plan.key] : null;
+  const cachedHistory = plan ? readHistoryCache(plan) : null;
+  const cachedEntry = cachedHistory ? { history: cachedHistory, analysis: analyzeExitHistory(plan, cachedHistory), cached: true } : null;
+  const sessionEntry = plan ? entries[plan.key] : null;
+  const entry = plan ? { ...cachedEntry, ...sessionEntry } : null;
 
-  // Keep results while switching stocks or tabs, but reset on a new report.
+  // Clear session state on a new report; persistent candles are reused by exact range.
   useEffect(() => {
     setEntries({});
     setPending(null);
@@ -37,7 +41,8 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
       if (requestRef.current !== controller) return;
       if (!history.candles.length) throw new Error(history.warning || 'No completed daily candles returned.');
       const analysis = analyzeExitHistory(plan, history);
-      setEntries(previous => ({ ...previous, [key]: { history, analysis, error: null } }));
+      const saved = saveHistoryCache(plan, history);
+      setEntries(previous => ({ ...previous, [key]: { history, analysis, error: null, cached: false, saved } }));
     } catch (error) {
       if (requestRef.current !== controller) return;
       const message = error instanceof TypeError ? 'Cannot reach history backend. Start the Express server and retry.' : error.message || 'Historical data retrieval failed.';
@@ -68,7 +73,8 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
         {plan && !entry?.history && !entry?.error && <p className="small text-secondary mb-0">No historical request has been made for this exit. Prices are fetched only when you click the button.</p>}
         {entry?.error && <div className="alert alert-warning py-2 small" role="alert">{entry.error}{entry.history ? ' Previous historical results are retained.' : ''}</div>}
         {entry?.history && <>
-          <p className="small text-secondary">Yahoo Finance · {entry.history.security.ticker} · {entry.history.firstDate} to {entry.history.lastDate} · {entry.history.candles.length} daily candles · Retrieved {new Date(entry.history.fetchedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>
+          <p className="small text-secondary">Yahoo Finance · {entry.cached ? 'Saved history (cache)' : 'Fetched this session'} · {entry.history.security.ticker} · {entry.history.firstDate} to {entry.history.lastDate} · {entry.history.candles.length} daily candles · Retrieved {new Date(entry.history.fetchedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>
+          {entry.saved === false && <p className="small text-warning">History is available for this session, but browser storage could not save it.</p>}
           {analysis.warning && <p className="small text-warning">{analysis.warning}</p>}
           {analysis.windows.length > 0 && <div className="table-responsive">
             <table className="table table-dark align-middle small mb-0">

@@ -9,6 +9,11 @@ export async function fetchExitHistory(plan, signal) {
   });
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(result?.error || `Historical backend returned HTTP ${response.status}.`);
+  return validateHistory(plan, result);
+}
+
+export function validateHistory(plan, result) {
+  const { security, startDate, endDate } = plan;
   if (result?.source !== 'Yahoo Finance' || result.interval !== '1d' || result.autoAdjust !== false ||
       result.security?.symbol !== security.symbol || result.security?.exchange !== security.exchange ||
       (result.security?.isin || '') !== (security.isin || '') || result.startDate !== startDate || result.endDate !== endDate ||

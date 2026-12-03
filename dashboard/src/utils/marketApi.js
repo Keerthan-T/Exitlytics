@@ -18,8 +18,16 @@ export function buildSecurities(transactions) {
       skipped.push({ symbol, reason: 'Unsupported or conflicting security identity' });
       continue;
     }
+    const isin = [...entry.isins][0] || '';
+    // NSE Ltd is a company listed on BSE, not an NSE-listed equity.
+    // Preserve the orderbook symbol; change only the market-data listing.
+    const isNseLtd = isin === 'INE721I01024' || (symbol === 'NSE' && !isin);
+    if (isNseLtd) {
+      securities.push({ symbol, exchange: 'BSE', isin, yahooSymbol: 'NSE' });
+      continue;
+    }
     // The analytics engine groups by symbol. Choose NSE if it appears in the report.
-    securities.push({ symbol, exchange: entry.exchanges.has('NSE') ? 'NSE' : 'BSE', isin: [...entry.isins][0] || '' });
+    securities.push({ symbol, exchange: entry.exchanges.has('NSE') ? 'NSE' : 'BSE', isin });
   }
   return { securities, skipped };
 }
