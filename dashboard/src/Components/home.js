@@ -45,6 +45,7 @@ export default function Home({
         </div>
         <span className="small text-secondary">IPO detection is estimated from cost and exit dates; use the ledger’s more options button to adjust a classification.</span>
       </div>
+      {/* All three scopes share this layout. Only the trade data changes. */}
       <div className="mt-4"><KpiCards summaryMetrics={summaryMetrics} /></div>
 
       <div className="tl-dashboard-grid mt-4">
@@ -57,6 +58,7 @@ export default function Home({
           <TradeChart trade={selectedTrade} priceSource={priceSource} />
         </div>
       </div>
+      {/* Keep the updated exit analysis beneath the original dashboard. */}
       <IpoHistoryPanel trade={selectedTrade} transactions={rawTransactions} enabled={isExcelMode} />
     </div>
   );

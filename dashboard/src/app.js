@@ -302,6 +302,7 @@ export default function App() {
         onRefreshPrices={handleRefreshPrices} refreshing={refreshing}
         marketSnapshot={marketSnapshot} refreshError={refreshError}
         rawTransactions={rawTransactions} isExcelMode={isExcelMode}
+        ipoTrades={classifiedTrades.filter(t => t.tradeKind === "ipo")}
         keyboardEnabled={!isImportModalOpen}
         tradeScope={tradeScope} setTradeScope={changeScope} scopeCounts={scopeCounts}
         onClassificationChange={changeClassification}

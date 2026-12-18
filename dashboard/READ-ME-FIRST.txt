@@ -1,0 +1,101 @@
+Exitlytics | Listing-day comparison
+
+This update fits the restored dashboard with the redesigned IPO exit history.
+It requires your existing exitDisplay.js, historicalExitChart.js and .css,
+historyApi.js, historyCache.js and marketApi.js. The dashboard layout, both
+right-hand charts, Selling Decision Assessment and CMP refresh stay in place.
+There are no new packages or backend or .env changes.
+
+Install on Windows
+
+1. In the dashboard terminal press Ctrl+C. Leave the backend running.
+2. Back up dashboard/src outside the project or commit your work first.
+3. Extract the ZIP outside your project. Copy the files below into the
+   corresponding folders in dashboard/src. Merge the folders. Keep every
+   other file, including home.js. Avoid creating a nested src/src folder.
+4. In the dashboard folder run npm start. Use your usual dashboard port.
+
+If you installed the previous Exit Simulator update, copy only these four
+files. The first replaces your old panel. The other three are new.
+
+  src/Components/ipoHistoryPanel.js
+  src/Components/listingDay.js
+  src/Components/listingDay.css
+  src/utils/listingComparison.js
+
+If you skipped the Exit Simulator update, copy all eight files in src.
+The following four files are unchanged from that release. They provide
+the simulator and its historical calculation fixes.
+
+  src/Components/exitSimulator.js
+  src/Components/exitSimulator.css
+  src/utils/exitSimulation.js
+  src/utils/exitAnalysis.js
+
+Use the comparison
+
+1. Import your Groww order history workbook. Under IPO Trades, select an
+   IPO with matched sales. Scroll to IPO exit history and expand
+   “Listing-day comparison”. It also works for a partly sold position
+   when the executed quantities and values reconcile. An unsupported
+   listing, missing trade details or unmatched sale can hide the section.
+2. Verify the date and issue price before pressing “Compare this date”.
+   The form suggests your first sale date and average cost of shares sold.
+   It has no official IPO calendar or issue-price lookup. If you first sold
+   later, enter the actual listing date. Edits apply to this view only.
+   Switching stocks or reloading the page resets the form.
+3. When shares were sold both on listing day and later, switch between
+   “All sales” and “Listing day only”. The numbers in parentheses are shares.
+   If you sold everything later, the comparison uses those later sales.
+4. To fetch fresh prices, select “Refresh prices for this date”. This
+   leaves CMP unchanged. The regular 7, 30 and 90 day windows still begin
+   the day after each sale. “Analyze exit history” loads those comparisons
+   and the simulator for eligible completed positions.
+
+Reading the figures
+
+Your average exit is the sum of executed sale values divided by shares sold.
+“Vs issue” measures each price's percentage change from your issue price.
+“Exit difference” is your actual proceeds minus what the same number of
+shares would have brought in at the selected session's open, close, high or
+low. A positive amount means your actual sales brought in more. A negative
+amount means they brought in less. Calculations use unrounded proceeds.
+
+Example with simulated prices
+Selling 10 shares at ₹155 brings in ₹1,550. A close of ₹145 would bring in
+₹1,450, so the close row shows +₹100. A high of ₹160 gives −₹50. Daily
+prices cannot tell you when the high or low happened relative to your sale
+or whether you could have traded at those prices. Brokerage and net profit
+calculations are excluded.
+
+Data and limitations
+
+The comparison reuses matching Yahoo Finance daily history or cached prices
+when available. Otherwise it uses /api/market/history from the confirmed
+date through the last sale. The backend receives the security and date
+range. Your issue price, quantities and proceeds stay in the dashboard.
+This update uses the existing daily-price cache.
+
+The range must fit within 366 calendar days. For a sale today, try after
+4 pm IST when the backend can include that session. A missing session never
+uses the next day's price. Reported splits or missing split information
+block comparison. Missing sessions, subsequent corporate actions and
+provider revisions may affect the figures. Check the exchange if orders
+span NSE and BSE. A wide gap between a sale and the day's range may mean
+the exchange, listing date or price basis needs checking.
+
+Optional checks
+
+From the extracted ZIP folder, with Node 22.12 or newer, run
+
+  node --test verification/exit.test.mjs verification/listing.test.mjs
+
+The 39 offline tests use sample orders and simulated prices. Keep the
+verification folder outside dashboard/src. The dashboard components and
+history service were checked with simulated data. Your local workbook
+import, live Yahoo connection and full project build were not exercised.
+
+Rollback
+
+Stop the dashboard. Restore the files you replaced from your backup,
+delete only the files you added, then restart with npm start.

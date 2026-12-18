@@ -4,14 +4,20 @@ const cors = require('cors');
 const marketRoutes = require('./routes/marketRoutes');
 const app = express();
 const PORT = Number(process.env.PORT || 3002);
-const origin = process.env.DASHBOARD_ORIGIN || 'http://localhost:3000';
-app.use((req, res, next) => {
-  if (req.headers.origin && req.headers.origin !== origin) {
-    return res.status(403).json({ error: 'Origin not allowed' });
-  }
-  next();
-});
-app.use(cors({ origin }));
+// Allow both frontend and dashboard development ports
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001',
+  process.env.DASHBOARD_ORIGIN
+].filter(Boolean);
+
+app.use(cors({
+  origin: allowedOrigins,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
+}));
 app.use(express.json({ limit: '128kb' }));
 app.get('/api/health', (req, res) => res.json({
   status: 'ok', provider: 'Yahoo Finance', priceType: 'daily_close', tokenRequired: false
