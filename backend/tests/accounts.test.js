@@ -5,9 +5,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { once } = require('node:events');
-const fs = require('node:fs');
-const { tmpdir } = require('node:os');
-const { join } = require('node:path');
+const {connect}=require('../accounts/models');
+
+
 const { createAccountApi } = require('../accounts/accountApi');
 
 const origin = 'http://localhost:3001';
@@ -22,13 +22,14 @@ const csv = { type:'csv', name:'orders.csv', cmpName:'cmp.csv',
   cmp:'symbol,cmp\nXYZ,140' };
 const key = 'exitlytics:journal:v1:sample-entry';
 
-test('Exitlytics local accounts', async t => {
-  const dir = fs.mkdtempSync(join(tmpdir(),'exitlytics-test-'));
-  const file = join(dir, 'accounts.sqlite');
+test('Exitlytics MongoDB accounts',{skip:!process.env.TEST_MONGODB_URI}, async t => {
+  const name='exitlytics_test_'+require('node:crypto').randomBytes(8).toString('hex');
+  let models;
   let server, api, base;
   let now = Date.now();
   async function start() {
-    api = createAccountApi({ file, origin, clock: () => now });
+    models=await connect(process.env.TEST_MONGODB_URI,name);
+    api = createAccountApi({ models, origin, clock: () => now });
     server = http.createServer((req,res) => api(req,res,() => res.writeHead(404).end()));
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
@@ -36,11 +37,11 @@ test('Exitlytics local accounts', async t => {
   }
   async function stop() {
     await new Promise(resolve => server.close(resolve));
-    api.close();
+    await models.db.close();
   }
   t.after(async () => {
+    if(models?.db.readyState===1)await models.db.dropDatabase();
     if (server?.listening) await stop();
-    fs.rmSync(dir,{recursive:true,force:true});
   });
   await start();
   let a = {}, b = {}, first;
@@ -80,8 +81,8 @@ test('Exitlytics local accounts', async t => {
     assert.equal(signedIn.report,null);
     await call({},'signup',{...alice,email:alice.email.toLowerCase()},409);
     assert.equal(JSON.stringify(signedIn).includes(alice.password),false);
-    assert.equal(fs.readFileSync(file).includes(alice.password),false);
-    assert.equal(fs.readFileSync(file).includes(a.cookie.split('=')[1]),false);
+    assert.equal(JSON.stringify(await models.User.find().lean()).includes(alice.password),false);
+    assert.equal(JSON.stringify(await models.Session.find().lean()).includes(a.cookie.split('=')[1]),false);
   });
   await t.test('Two import formats, deduplication, notes and manual IPO overrides',async () => {
     first = (await call(a,'report',{report:groww})).report.id;
@@ -101,9 +102,28 @@ test('Exitlytics local accounts', async t => {
     assert.equal((await call(a,'open',{reportId:first})).report.overrides['STOCK-DEMO'],'ipo');
     await call(a,'delete',{reportId:second.report.id});
   });
+  await t.test('Incremental preview, confirm, cache, stale preview and undo',async()=>{
+    const report={...groww,name:'update.xlsx',orders:[...groww.orders,{...groww.orders[0],tradeId:'t3',date:'2026-01-18'}]};
+    const body={report,mergeInto:first};
+    const preview=await call(a,'preview',body);
+    assert.equal(preview.added,1);assert.equal(preview.skipped,2);
+    assert.equal(await models.Trade.countDocuments(),2);
+    const result=await call(a,'report',{...body,token:preview.token});
+    assert.equal(result.report.notes[key],'Planned exit');
+    assert.equal(result.report.data.orders.length,3);
+    await call(a,'report',{...body,token:preview.token},409);
+    assert.equal((await call(a,'preview',body)).added,0);
+    const conflict=await call(a,'preview',{mergeInto:first,report:{...report,orders:[{...report.orders[2],qty:99}]}});
+    assert.equal(conflict.conflicts,1);
+    const restored=await call(a,'undo',{reportId:first,batch:result.report.batches[0]._id});
+    assert.deepEqual(restored.report.data,groww);
+    const data=JSON.stringify({version:1,entries:{TEST:1}});
+    await call(a,'cache',{kind:'quotes',data});
+    assert.equal((await call(a,'session')).cache.quotes,data);
+  });
   await t.test('A second account cannot read, edit or delete the first account’s report',async () => {
     const result = await call(b,'signup',bob);
-    assert.deepEqual(result.reports,[]);
+    assert.deepEqual(result.reports,[]);assert.deepEqual(result.cache,{});
     await call({...b,scope:a.scope},'identity',undefined,401);
     for (const path of ['open','delete','note','classify']) {
       await call(b,path,{reportId:first,key,value:'other'},404);

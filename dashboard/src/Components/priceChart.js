@@ -35,7 +35,7 @@ function getLabelIndexes(count, plotWidth) {
 }
 
 export default function PriceChart({
-  title, subtitle, points = [], priceSource, size = 'normal', onActivate
+  title, subtitle, individual = false, points = [], priceSource, size = 'normal', onActivate
 }) {
   const plotRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: 440, height: 195 });
@@ -90,6 +90,18 @@ export default function PriceChart({
   const active = activeIndex == null ? null : coords[activeIndex] || null;
   const hasDates = coords.some((p) => p.date);
 
+  const activeX=active?.x;
+  const viewport=plotRef.current?.parentElement;
+  const offset=viewport?.scrollLeft || 0;
+  const visibleWidth=viewport?.clientWidth || width;
+  const tooltipLeft=Math.max(offset,Math.min((activeX || 0)-85,offset+visibleWidth-195));
+  useEffect(()=>{
+    const box=plotRef.current?.parentElement;
+    if(!individual || activeX==null || !box || box.scrollWidth<=box.clientWidth) return;
+    if(activeX<box.scrollLeft+15 || activeX>box.scrollLeft+box.clientWidth-15)
+      box.scrollLeft=activeX-box.clientWidth/2;
+  },[activeX,individual]);
+
   // Any vertical position over the plot selects the closest transaction in X.
   function selectNearest(event) {
     if (!coords.length) return;
@@ -129,7 +141,8 @@ export default function PriceChart({
       </div>
       <p className="small text-secondary mb-1">{subtitle}</p>
 
-      <div ref={plotRef} className={`tl-price-plot tl-plot-${size}`}>
+      <div className={individual ? 'pf-scroll' : undefined}>
+      <div style={individual ? { minWidth: Math.min(12000000,valid.length*52+46) } : undefined} ref={plotRef} className={`tl-price-plot tl-plot-${size}`}>
         {!coords.length ? (
           <div className="d-flex h-100 align-items-center justify-content-center text-secondary small">No price data available.</div>
         ) : (
@@ -181,10 +194,11 @@ export default function PriceChart({
               </g>}
             </svg>
             {active && (
-              <div className={`tl-chart-tooltip ${active.x > width / 2 ? 'tl-tooltip-left' : 'tl-tooltip-right'}`} role="status">
+              <div style={individual ? {left:tooltipLeft,right:'auto',top:active.y<height/2?'auto':0,bottom:active.y<height/2?0:'auto'} : undefined} className={`tl-chart-tooltip ${active.x > width / 2 ? 'tl-tooltip-left' : 'tl-tooltip-right'}`} role="status">
                 <div className={`fw-semibold ${pointClass(active.type)}`}>{active.label} · {fmt(active.price)}</div>
-                {active.date && <div>{dateLabel(active.date)}{active.orderCount > 1 ? ' (midpoint)' : ''}</div>}
-                {active.qty != null && <div>Quantity: {active.qty}{active.orderCount != null ? ` · Orders: ${active.orderCount}` : ''}</div>}
+                {active.date && <div>{dateLabel(active.date)}{individual && active.date.toISOString().slice(11,19)!=='00:00:00' && active.date.toISOString().slice(11,19)!=='18:30:00' ? ' · '+active.date.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false})+' IST' : ''}{active.orderCount > 1 ? ' (midpoint)' : ''}</div>}
+                {individual && active.value!=null && <div>{active.qty} shares · {fmt(active.value)}</div>}
+                {!individual && active.qty != null && <div>Quantity: {active.qty}{active.orderCount != null ? ` · Orders: ${active.orderCount}` : ''}</div>}
                 {active.orderCount > 1 && active.startDate && active.endDate && <div>Period: {dateLabel(active.startDate)} – {dateLabel(active.endDate)}</div>}
                 {active.type === 'CMP' && <div>{priceSource || 'Price snapshot'}</div>}
               </div>
@@ -192,7 +206,8 @@ export default function PriceChart({
           </>
         )}
       </div>
-      {hasDates && <p className="text-secondary small mb-0">Dates are group midpoints. Hover or tap anywhere on the graph for full details.</p>}
+      </div>
+      {individual ? <p className="text-secondary small mb-0">Hover or tap a fill for price, quantity and value. Use ← → to step through.</p> : hasDates && <p className="text-secondary small mb-0">Dates are group midpoints. Hover or tap anywhere on the graph for full details.</p>}
     </div>
   );
 }

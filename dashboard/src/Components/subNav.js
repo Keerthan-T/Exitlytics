@@ -44,7 +44,7 @@ function PriceStatus({ marketSnapshot: snapshot, refreshing, refreshError }) {
         <AlertTriangle size={15} aria-hidden="true" />
         <span>{cached} cached · {snapshot.freshCount} newly fetched. Saved prices may be outdated.</span>
       </span>}
-      {snapshot?.cacheWriteFailed && <span className="tl-market-warning">Browser storage unavailable. New prices may not persist.</span>}
+      {snapshot?.cacheWriteFailed && <span className="tl-market-warning">Market cache unavailable. New prices may not persist.</span>}
       {!!snapshot?.missing?.length && <span className="tl-market-warning">Missing (N/A): {snapshot.missing.map(item => item.symbol).join(', ')}</span>}
       {refreshError && <span role="alert" className="tl-market-warning">{refreshError} Previous price state retained. Retry using Refresh prices.</span>}
     </div>

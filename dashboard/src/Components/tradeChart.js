@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BrainCircuit } from 'lucide-react';
 import { formatINR } from '../utils/formatINR';
+import { ipoFills } from './ipoFills';
 import PriceChart from './priceChart';
 
 const fmtPrice = (v) => v == null || !Number.isFinite(v) ? 'N/A' : `₹${v.toFixed(2)}`;
@@ -17,7 +18,8 @@ function Metric({ label, value, color }) {
 
 // Both charts share the same vertical space. Hovering one expands it
 // and shrinks its sibling, so the surrounding dashboard stays stable.
-function ChartPair({ trade, priceSource }) {
+function ChartPair({ trade, priceSource, transactions }) {
+  const fills = React.useMemo(()=>ipoFills(trade,transactions),[trade,transactions]);
   const [activeChart, setActiveChart] = useState(null);
   const getSize = (name) => activeChart == null ? 'normal' : activeChart === name ? 'expanded' : 'compact';
   const activate = (name) => setActiveChart(name);
@@ -40,9 +42,10 @@ function ChartPair({ trade, priceSource }) {
       <div className="tl-chart-slot" onPointerEnter={(event) => {
         if (event.pointerType !== 'touch') activate('history');
       }}>
-        <PriceChart title="Grouped Transaction History"
-          subtitle="Recorded executions in order, not a continuous price chart"
-          points={trade.transactionGraph} priceSource={priceSource}
+        <PriceChart title={fills ? 'IPO execution history' : 'Grouped Transaction History'}
+          individual={Boolean(fills)}
+          subtitle={fills ? 'One point per execution · spaced by sequence' : 'Recorded executions in order, not a continuous price chart'}
+          points={fills || trade.transactionGraph} priceSource={priceSource}
           size={getSize('history')} onActivate={() => activate('history')} />
       </div>
       <div className="d-flex align-items-center justify-content-between gap-2 small text-secondary">
@@ -53,7 +56,7 @@ function ChartPair({ trade, priceSource }) {
   );
 }
 
-export default function TradeChart({ trade, priceSource }) {
+export default function TradeChart({ trade, priceSource, transactions }) {
   if (!trade) return <div className="card h-100 rounded-4 border-secondary shadow-lg tl-panel"><div className="card-body p-4 text-secondary">No matching stock. Clear the search or change the filter.</div></div>;
   const hasSales = trade.matchedSoldQty > 0;
   const complete = trade.status !== 'INCOMPLETE';
@@ -86,7 +89,7 @@ export default function TradeChart({ trade, priceSource }) {
           </div>
         </div>
         <div className="small text-warning">{priceSource}</div>
-        <ChartPair key={trade.id} trade={trade} priceSource={priceSource} />
+        <ChartPair transactions={transactions} key={trade.id + ':' + trade.tradeKind} trade={trade} priceSource={priceSource} />
         <div className="rounded-3 border border-secondary p-3 font-monospace small tl-assessment">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
             <span className="text-secondary d-flex align-items-center gap-2 fw-medium"><BrainCircuit size={16} className="tl-brain-icon" />{hasSales ? 'Selling Decision Assessment' : 'Holding Performance Assessment'}</span>

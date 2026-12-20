@@ -3,7 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "type": "commonjs",
-  "scripts": {"start": "node index.js", "dev": "node --watch index.js", "test": "node --test tests/*.test.js"},
-  "engines": {"node": ">=22"},
-  "dependencies": {"express": "^5.1.0", "cors": "^2.8.5", "dotenv": "^16.6.1"}
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test tests/*.test.js",
+    "migrate:preview": "node migrate-sqlite.cjs",
+    "migrate:apply": "node migrate-sqlite.cjs --apply"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "mongoose": "8.24.15"
+  }
 }

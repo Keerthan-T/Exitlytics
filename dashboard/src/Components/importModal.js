@@ -1,3 +1,4 @@
+import './mongoImport.css';
 import { useAccount } from './accountAccess';
 import React, { useEffect, useRef, useState } from 'react';
 import { FileSpreadsheet, Upload, X, AlertCircle } from 'lucide-react';
@@ -5,15 +6,21 @@ import { FileSpreadsheet, Upload, X, AlertCircle } from 'lucide-react';
 
 export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
   const account = useAccount();
+  const [preview,setPreview]=useState(null);
+  const portfolios=(account.reports||[]).filter(r=>r.kind==='groww');
+  const [destination,setDestination]=useState(()=>portfolios.find(p=>p.id===account.report?.id)?.id || '');
+  const [merge,setMerge]=useState(portfolios.length>0);
+  const [name,setName]=useState('');
+  const [page,setPage]=useState(0);
   const [mode, setMode] = useState('excel');
   const [excelFile, setExcelFile] = useState(null);
   const [brokerFile, setBrokerFile] = useState(null);
   const [cmpFile, setCmpFile] = useState(null);
-  const [useTestPrices, setUseTestPrices] = useState(false);
+  const [drag,setDrag]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const dialogRef = useRef(null);
-  const closeRef = useRef(null);
+
   const busyRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -23,7 +30,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
+
 
     const handleKey = (event) => {
       if (event.key === 'Escape') {
@@ -32,7 +39,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
       const items = [...dialogRef.current.querySelectorAll(
-        'button:not(:disabled), input:not(:disabled), [tabindex="0"]'
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]'
       )].filter((node) => node.getClientRects().length > 0);
       if (!items.length) {
         event.preventDefault();
@@ -41,7 +48,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
       }
       const first = items[0];
       const last = items[items.length - 1];
-      if (!dialogRef.current.contains(document.activeElement) || document.activeElement === dialogRef.current) {
+      if (!dialogRef.current.contains(document.activeElement) || document.activeElement === dialogRef.current || document.activeElement?.id==='tl-import-title') {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       } else if (event.shiftKey && document.activeElement === first) {
@@ -60,16 +67,34 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
     };
   }, []);
 
+  useEffect(()=>{
+    const panel=dialogRef.current;
+    if(panel) {
+      panel.scrollTop=0;
+      panel.querySelector('h2')?.focus();
+    }
+  },[preview,mode]);
+
   const close = () => {
     if (!busyRef.current) onClose();
   };
 
   const selectFile = (event, extension, setter) => {
-    const file = event.target.files?.[0] || null;
+    if (busyRef.current) return;
+    const files=event.dataTransfer?.files || event.target.files;
+    const file=files?.[0] || null;
+    if (!file) return;
+    if (!event.dataTransfer) event.target.value='';
+    if (files.length>1 && event.dataTransfer) {
+      setter(null);
+      setError('Choose one workbook at a time.');
+      return;
+    }
     setError('');
+    setPreview(null);
     if (file && !file.name.toLowerCase().endsWith(extension)) {
       setter(null);
-      event.target.value = '';
+
       setError(`Choose a valid ${extension} file.`);
       return;
     }
@@ -82,7 +107,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
     setExcelFile(null);
     setBrokerFile(null);
     setCmpFile(null);
-    setUseTestPrices(false);
+
     setError('');
   };
 
@@ -101,13 +126,29 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
     setBusy(true);
     setError('');
     try {
-      if (mode === 'excel') {
-        await onExcelImport(excelFile, { useTestPrices });
+      if(preview){
+        await account.saveReport(preview.report, preview.mergeInto, preview.token);
       } else {
-        const [brokerText, cmpText] = await Promise.all([brokerFile.text(), cmpFile.text()]);
-        await onCsvImport(brokerText, cmpText, brokerFile.name, cmpFile.name);
+        const report=mode==='excel'?await onExcelImport(excelFile)
+          :await onCsvImport(await brokerFile.text(),await cmpFile.text(),brokerFile.name,cmpFile.name);
+        if(account.user){
+          const mergeInto=mode==='excel' && merge ? destination : undefined;
+          if(mode==='excel'){
+            if(merge && !portfolios.some(p=>p.id===destination)) throw new Error('Select a portfolio to update.');
+            if(!merge && !name.trim()) throw new Error('Enter a portfolio name.');
+            if(!merge) report.portfolioName=name.trim();
+          }
+          const result=await account.preview(report,mergeInto);
+          setPreview({...result,report,mergeInto});
+          setPage(0);
+          busyRef.current=false;
+          setBusy(false);
+          return;
+        }
+        await account.saveReport(report);
       }
     } catch (err) {
+      setTimeout(()=>dialogRef.current?.querySelector('.im-error')?.scrollIntoView({block:'nearest'}),0);
       setError(err?.message || 'Import failed. Check the report and try again.');
       busyRef.current = false;
       setBusy(false);
@@ -120,67 +161,78 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
   return (
     <div className="d-flex align-items-center justify-content-center p-3 tl-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="tl-import-title"
-        tabIndex={-1} aria-busy={busy} className="card rounded-4 border-secondary shadow-lg text-light w-100 tl-modal-panel tl-panel">
-        <div className="card-header border-secondary d-flex align-items-center justify-content-between gap-3 p-4 tl-toolbar">
-          <div className="d-flex align-items-center gap-3">
-            <span className="p-2 rounded-3 border border-success bg-success bg-opacity-10 text-success"><FileSpreadsheet size={22} /></span>
-            <div>
-              <h2 id="tl-import-title" className="h5 fw-bold mb-1">Import trade data</h2>
-              <p className="small text-secondary mb-0">{mode === 'excel' ? 'Groww order history' : 'Legacy CSV import'}</p>
+        tabIndex={-1} aria-busy={busy} className={'tl-modal-panel im-panel'+(preview?' im-review':'')}>
+        <header className="im-header">
+          <span className="im-mark"><FileSpreadsheet size={23}/></span>
+          <h2 id="tl-import-title" tabIndex={-1}>{preview?'Review import':'Import trades'}</h2>
+          <button type="button" aria-label="Close import dialog" disabled={busy} onClick={close}><X size={20}/></button>
+        </header>
+        <form onSubmit={submit}>
+          <div className="im-body">
+          {preview ? <div className="mg-preview">
+            <strong>{preview.report.name}</strong>
+            <p>{preview.mergeInto ? 'Merge into '+preview.existing : preview.report.portfolioName ? 'Create portfolio · '+preview.report.portfolioName : preview.existing ? 'Reopen existing report' : 'Save a separate report'}</p>
+            <div className="mg-counts">
+              <span>New<b>{preview.added}</b></span><span>Duplicates<b>{preview.skipped}</b></span><span>Conflicts<b>{preview.conflicts}</b></span>
             </div>
+            {preview.mergeInto && !preview.conflicts && <>
+              <p>{preview.added ? 'Executions after update · '+preview.before+' → '+(preview.before+preview.added) : 'No new trades. Nothing will be added.'}</p>
+              {preview.added>0 && <label className="pf-check"><input type="checkbox" required/> I checked that this file belongs to {preview.existing}.</label>}
+              {preview.added>0 && !preview.skipped && <p role="alert">No matching executions. Check the account and date range before merging.</p>}
+            </>}
+            {preview.conflicts>0 && <p role="alert">Different trades share an execution ID. Check your workbook before importing.</p>}
+            <details><summary>Review {preview.review.length} executions</summary>
+              <div className="mg-scroll"><table><thead><tr><th>Stock</th><th>Date</th><th>Side</th><th>Qty</th><th>Value</th><th>Result</th></tr></thead>
+              <tbody>{preview.review.slice(page*25,page*25+25).map((r,i)=>
+                <tr key={i}><td>{r.symbol}</td><td>{r.date.slice(0,10)}</td><td>{r.side}</td><td>{r.qty}</td>
+                <td>₹{r.value.toLocaleString('en-IN',{maximumFractionDigits:2})}</td><td>{r.status}</td></tr>)}</tbody></table></div>
+              {preview.review.length>25 && <div>
+                <button type="button" disabled={page===0} onClick={()=>setPage(page-1)}>Previous</button>
+                {' '}{page+1} / {Math.ceil(preview.review.length/25)}{' '}
+                <button type="button" disabled={(page+1)*25>=preview.review.length} onClick={()=>setPage(page+1)}>Next</button>
+              </div>}
+            </details>
+          </div> : <>
+          {mode === 'excel' ? <>
+            {account.user && <fieldset className="pf-picker" disabled={busy}>
+              {portfolios.length>0 && <div className="pf-options" role="radiogroup" aria-label="Portfolio action">
+                <label className={merge?'chosen':''}><input type="radio" name="destination" checked={merge} onChange={()=>setMerge(true)}/>Update existing</label>
+                <label className={!merge?'chosen':''}><input type="radio" name="destination" checked={!merge} onChange={()=>setMerge(false)}/>Create new</label>
+              </div>}
+              {merge ? <label>Portfolio
+                <select required value={destination} onChange={e=>setDestination(e.target.value)}>
+                  <option value="">Choose a portfolio</option>
+                  {portfolios.map(p=><option key={p.id} value={p.id}>{p.name}{p.id===account.report?.id?' (current)':''} · {new Date(p.saved).toLocaleDateString('en-IN')}</option>)}
+                </select>
+              </label> : <label>New portfolio name
+                <input required maxLength={64} placeholder="e.g. Savitha" value={name} onChange={e=>setName(e.target.value)}/>
+              </label>}
+            </fieldset>}
+            <label className={'im-drop'+(drag?' dragging':'')+(excelFile?' selected':'')}
+              onDragOver={e=>{e.preventDefault();if(!busy)setDrag(true);}}
+              onDragLeave={()=>setDrag(false)}
+              onDrop={e=>{e.preventDefault();setDrag(false);selectFile(e,'.xlsx',setExcelFile);}}>
+              <input id="tl-groww-file" type="file" accept=".xlsx" disabled={busy} aria-label="Choose Groww order history workbook"
+                onChange={e=>selectFile(e,'.xlsx',setExcelFile)}/>
+              {excelFile ? <FileSpreadsheet size={26}/> : <Upload size={26}/>}
+              <strong>{excelFile?.name || 'Drop your Groww order history here'}</strong>
+              <span>{excelFile ? (excelFile.size/1024).toFixed(1)+' KB' : 'Excel workbook (.xlsx)'} · <b>{excelFile?'Change file':'Browse files'}</b></span>
+            </label>
+            <p className="im-note">Use <strong>Refresh Prices</strong> after import to update Yahoo Finance closing prices.</p>
+          </> : <div className="im-csv">
+            <label>Broker trades (.csv)<span>{brokerFile?.name || 'Browse files'}</span><input type="file" accept=".csv" disabled={busy} onChange={e=>selectFile(e,'.csv',setBrokerFile)}/></label>
+            <label>Closing prices (.csv)<span>{cmpFile?.name || 'Browse files'}</span><input type="file" accept=".csv" disabled={busy} onChange={e=>selectFile(e,'.csv',setCmpFile)}/></label>
+            <p className="im-note">For paired trades with a separate price file.</p>
+          </div>}
+          {!account.user && <p className="im-note">Guest imports are temporary. Sign in to save your trades.</p>}
+          </>}
+          {error && <div className="im-error" role="alert"><AlertCircle size={18}/> {error}</div>}
           </div>
-          <button ref={closeRef} type="button" className="btn btn-outline-secondary btn-sm" aria-label="Close import dialog" disabled={busy} onClick={close}><X size={18} /></button>
-        </div>
-
-        <form onSubmit={submit} className="card-body p-4">
-          {mode === 'excel' ? (
-            <>
-              <div className="rounded-3 border border-secondary p-3 mb-3 tl-inner">
-                <label htmlFor="tl-groww-file" className="form-label fw-semibold">Groww order history (.xlsx)</label>
-                <input id="tl-groww-file" type="file" accept=".xlsx" disabled={busy}
-                  className="form-control bg-dark text-light border-secondary"
-                  onChange={(event) => selectFile(event, '.xlsx', setExcelFile)} />
-                <div className="small text-secondary mt-2">Use the original Groww order history workbook, including its headings. No CMP CSV is needed.</div>
-              </div>
-              <div className="rounded-3 border border-secondary p-3 mb-3 tl-inner">
-                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                  <span className="fw-semibold small">Market prices</span>
-                  <span className="badge bg-secondary">On-demand retrieval</span>
-                </div>
-                <p className="small text-secondary mb-3">Saved Yahoo Finance closing prices are reused for matching securities. Click Refresh Prices to fetch new data. Securities without saved prices show N/A.</p>
-                <div className="form-check">
-                  <input id="tl-test-prices" className="form-check-input" type="checkbox" checked={useTestPrices}
-                    disabled={busy} onChange={(event) => setUseTestPrices(event.target.checked)} />
-                  <label htmlFor="tl-test-prices" className="form-check-label small text-warning">Use fictional CMP values for UI testing only</label>
-                </div>
-                {useTestPrices && <p className="small text-warning mt-2 mb-0">Test prices are not market quotes. Do not use them for financial decisions.</p>}
-              </div>
-            </>
-          ) : (
-            <div className="rounded-3 border border-secondary p-3 mb-3 tl-inner">
-              <label htmlFor="tl-broker-csv" className="form-label fw-semibold">Custom broker CSV</label>
-              <input id="tl-broker-csv" type="file" accept=".csv" disabled={busy} className="form-control bg-dark text-light border-secondary mb-3"
-                onChange={(event) => selectFile(event, '.csv', setBrokerFile)} />
-              <label htmlFor="tl-cmp-csv" className="form-label fw-semibold">Custom CMP CSV</label>
-              <input id="tl-cmp-csv" type="file" accept=".csv" disabled={busy} className="form-control bg-dark text-light border-secondary"
-                onChange={(event) => selectFile(event, '.csv', setCmpFile)} />
-              <p className="small text-secondary mt-2 mb-0">Only for the existing paired-trade CSV format. These prices are not live market quotes.</p>
-            </div>
-          )}
-
-          <button type="button" className="btn btn-link text-info text-decoration-none p-0 small mb-3" onClick={switchMode} disabled={busy}>
-            {mode === 'excel' ? 'Optional: use legacy CSV files instead' : 'Back to Groww Excel import'}
-          </button>
-          {error && <div className="alert alert-danger py-2 px-3 d-flex align-items-start gap-2 small" role="alert"><AlertCircle size={17} className="flex-shrink-0 mt-1" /><span>{error}</span></div>}
-          {busy && <p className="small text-info" role="status">Reading and validating your report…</p>}
-          <p className="small text-secondary mb-3">{account.user
-            ? 'Import saves parsed Groww orders or both CSV texts to your account on this PC. Open saved reports from your initials menu.'
-            : 'Guest imports and notes are temporary. Sign in before importing to save a report.'} Market refresh sends security details to the price service.</p>
-          <div className="d-flex justify-content-end gap-2 pt-3 border-top border-secondary">
-            <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={close}>Cancel</button>
-            <button type="submit" className="btn btn-primary d-inline-flex align-items-center gap-2" disabled={busy || (mode === 'excel' ? !excelFile : !brokerFile || !cmpFile)}>
-              {busy ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Upload size={17} />}
-              {busy ? 'Importing…' : 'Import data'}
+          <div className="im-actions">
+            {!preview && <button type="button" className="im-mode" onClick={switchMode} disabled={busy}>{mode==='excel'?'Use CSV files':'Use Excel'}</button>}
+            <button type="button" className="im-back" disabled={busy} onClick={preview ? ()=>{setPreview(null);setError('');} : close}>{preview?'Back':'Cancel'}</button>
+            <button type="submit" className="im-next" disabled={busy || preview?.conflicts>0 || (mode==='excel' ? !excelFile : !brokerFile || !cmpFile)}>
+              {busy ? 'Working…' : preview ? preview.added ? (preview.mergeInto ? 'Add '+preview.added+(preview.added===1?' trade':' trades') : 'Confirm import') : 'Open report' : account.user ? 'Preview import' : 'Import trades'}
             </button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+import { accountCache } from './accountCache';
 import { buildSecurities } from './marketApi.js';
 
 // Only provider quotes are persisted. Never store broker orders or test prices here.
@@ -5,15 +6,7 @@ export const MARKET_CACHE_KEY = 'tradelens:yahoo:daily-close:v1';
 const identityKey = ({ symbol, exchange, isin }) => JSON.stringify([symbol, exchange, isin || '']);
 
 function getStorage(storage) {
-  if (storage !== undefined) return storage;
-
-  try {
-    return typeof window !== 'undefined'
-      ? window.localStorage
-      : null;
-  } catch {
-    return null;
-  }
+  return storage === undefined ? accountCache('quotes') : storage;
 }
 
 function readEntries(storage) {

@@ -10,7 +10,6 @@ import './styles/dashboard.css';
 import { classifyDashboardTrade, indexOrdersBySymbol } from './utils/ipoClassification';
 import { fetchMarketPrices } from './utils/marketApi';
 import { resolveMarketSnapshot } from './utils/marketCache';
-import { TEST_CMP } from './data/testCmp';
 import { SAMPLE_BROKER_CSV, SAMPLE_CMP_CSV } from './data/sampleData';
 
 // Both import formats produce the same dashboard row structure.
@@ -114,7 +113,7 @@ function buildPortfolioMetrics(trades) {
 }
 
 // Rebuild the existing analytics from saved inputs. Test quotes are only used on explicit import.
-function prepareReport(report, testPrices) {
+function prepareReport(report) {
   const data = report?.data;
   if (data?.type === 'groww') {
     const orders = data.orders.map(order => {
@@ -123,12 +122,12 @@ function prepareReport(report, testPrices) {
       delete rest.__exitDate;
       return { ...rest, date:new Date(order.date) };
     });
-    const cached = testPrices ? null : resolveMarketSnapshot(orders);
+    const cached = resolveMarketSnapshot(orders);
     return {
       rawTransactions: orders, isExcelMode:true, csvTrades:[], brokerFileName:data.name,
-      prices:testPrices ? TEST_CMP : (cached?.prices || {}), snapshot:cached,
-      cmpName:testPrices ? 'Test CMP (fictional)' : cached ? 'Yahoo Finance · cached daily close' : 'Not fetched',
-      source:testPrices ? 'Test CMP — fictional, not live' : cached ? 'Yahoo Finance — cached closing prices, not live' : 'Market prices not fetched — use Refresh Prices'
+      prices:(cached?.prices || {}), snapshot:cached,
+      cmpName:cached ? 'Yahoo Finance · cached daily close' : 'Not fetched',
+      source:cached ? 'Yahoo Finance — cached closing prices, not live' : 'Market prices not fetched — use Refresh Prices'
     };
   }
   return {
@@ -146,7 +145,7 @@ export default function App() {
 
 function ReportApp() {
   const account = useAccount();
-  const [initial] = useState(() => prepareReport(account.report, account.testPrices));
+  const [initial] = useState(() => prepareReport(account.report));
   const { rawTransactions, isExcelMode, csvTrades, brokerFileName } = initial;
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
@@ -161,6 +160,11 @@ function ReportApp() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState('');
   const refreshRef = useRef(null);
+  useEffect(() => {
+    const warn = () => setRefreshError('Could not save the market cache. Prices may be unavailable after reload.');
+    window.addEventListener('exitlytics-cache-error', warn);
+    return () => window.removeEventListener('exitlytics-cache-error', warn);
+  }, []);
   const [cmpFileName, setCmpFileName] = useState(initial.cmpName);
   const [priceSource, setPriceSource] = useState(initial.source);
 
@@ -228,7 +232,7 @@ function ReportApp() {
       if (refreshRef.current !== controller) return;
       const snapshot = resolveMarketSnapshot(rawTransactions, fresh);
       if (!snapshot) throw new Error('No usable market prices returned.');
-      // Only real provider quotes are eligible for the cache; test prices never merge.
+      // Only real provider quotes are eligible for the cache..
       setCmpData(snapshot.prices);
       setMarketSnapshot(snapshot);
       setCmpFileName(snapshot.cachedSymbols.length ? 'Yahoo Finance · includes cached closes' : 'Yahoo Finance · daily close');
@@ -257,23 +261,23 @@ function ReportApp() {
     try { await account.reset(); } catch (err) { window.alert(err.message); }
   };
   const handleImportClick = () => setIsImportModalOpen(true);
-  const handleExcelImport = async (file, { useTestPrices = false } = {}) => {
+  const handleExcelImport = async (file) => {
     if (!file || !/\.xlsx$/i.test(file.name)) throw new Error('Select a Groww order history .xlsx file.');
     const transactions = await parseGrowwExcel(file);
-    const cached = useTestPrices ? null : resolveMarketSnapshot(transactions);
-    const prices = useTestPrices ? TEST_CMP : (cached?.prices || {});
+    const cached = resolveMarketSnapshot(transactions);
+    const prices = (cached?.prices || {});
     const analytics = calculateStockAnalytics(transactions, prices);
     if (!analytics.length) throw new Error('No valid stock analytics found.');
 
     // Preserve dates while passing the parsed orders through JSON.
     const orders = transactions.map(row => row.date instanceof Date
       ? { ...row, date:row.date.toISOString(), __exitDate:true } : row);
-    await account.saveReport({ type:'groww', name:file.name, orders }, useTestPrices);
+    return { type:'groww', name:file.name, orders };
   };
 
   const handleImport = async (brokerText, cmpText, brokerName, cmpName) => {
     if (!parseTrades(brokerText, cmpText).length) throw new Error('No valid trades found in the CSV file.');
-    await account.saveReport({ type:'csv', name:brokerName, cmpName, broker:brokerText, cmp:cmpText });
+    return { type:'csv', name:brokerName, cmpName, broker:brokerText, cmp:cmpText };
   };
 
   return (

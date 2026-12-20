@@ -1,14 +1,14 @@
+import { loadCache, flushCache } from '../utils/accountCache';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { accountRequest } from '../utils/accountApi';
 import '../styles/accounts.css';
 
 const Account = createContext(null);
 export const useAccount = () => useContext(Account);
-const channel = 'exitlytics:account-change';
+const channel = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('exitlytics:account-change') : null;
 const guest = { user: null, reports: [], report: null };
 function notifyTabs() {
-  // Only a timestamp is shared. The browser manages the HttpOnly cookie.
-  try { window.localStorage.setItem(channel, String(Date.now())); } catch { /* focus check is still active */ }
+  channel?.postMessage('changed');
 }
 function changeURL(view) {
   const url = new URL(window.location.href);
@@ -73,7 +73,7 @@ function SignIn({ enter, message }) {
       </section>
       <section className="ea-card" aria-labelledby="ea-heading">
         <h1 id="ea-heading">{signup ? 'Create account' : 'Welcome back'}</h1>
-        <p>{signup ? 'Save your reports and journal on this computer.' : 'Sign in to your Exitlytics dashboard.'}</p>
+        <p>{signup ? 'Save your reports and journal in your account.' : 'Sign in to your Exitlytics dashboard.'}</p>
         <form key={String(signup)} onSubmit={submit} aria-busy={busy}>
           {signup && <label>Full name<input name="name" required maxLength={64} autoComplete="name" placeholder="Your name"/></label>}
           <label>Email address<input type="email" name="email" required maxLength={254} autoComplete="username" placeholder="you@example.com"/></label>
@@ -102,11 +102,12 @@ export function AccountGate({ children }) {
   const switching = useRef(false);
 
   // Remount all report components on a switch so no previous account's data survives in React.
-  const enter = useCallback((next, info = '', testPrices = false) => {
+  const enter = useCallback((next, info = '') => {
+    loadCache(next);
     epoch.current += 1;
     switching.current = false;
     setMessage(info);
-    setState(next ? { ...next, revision: epoch.current, testPrices } : null);
+    setState(next ? { ...next, revision: epoch.current } : null);
     changeURL(next ? '' : 'login');
   }, []);
 
@@ -131,16 +132,16 @@ export function AccountGate({ children }) {
         if (e.status === 401) invalidate(e.message);
       });
     }
-    function changed(e) {
-      if (e.key === channel) invalidate('Account changed in another tab. Reload to continue.');
+    function changed() {
+      invalidate('Account changed in another tab. Reload to continue.');
     }
     const timer = setTimeout(() => invalidate('Your session expired. Sign in again.'), Math.max(0, state.expires - Date.now()));
-    window.addEventListener('storage', changed);
+    channel?.addEventListener('message', changed);
     window.addEventListener('focus', check);
     window.addEventListener('pageshow', check);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('storage', changed);
+      channel?.removeEventListener('message', changed);
       window.removeEventListener('focus', check);
       window.removeEventListener('pageshow', check);
     };
@@ -161,22 +162,26 @@ export function AccountGate({ children }) {
       throw err;
     }
   }
-  async function move(action, body = {}, testPrices = false) {
+  async function move(action, body = {}) {
     if (switching.current) throw new Error('Wait for the current request to finish.');
     switching.current = true;
     try {
+      await flushCache();
       const next = await request(action, body);
       if (action === 'logout') { notifyTabs(); enter(null); }
-      else enter(next, '', testPrices);
+      else enter(next);
     } finally { switching.current = false; }
   }
   const saved = Boolean(state.user && state.report);
   const access = {
     ...state, saved,
-    saveReport: (report, testPrices) => state.user ? move('report', { report }, testPrices)
-      : enter({ ...guest, report: { data:report, notes:{}, overrides:{} } }, '', testPrices),
+    preview: (report,mergeInto) => request('preview',{report,mergeInto}),
+    undo: batch => move('undo',{reportId:state.report.id,batch}),
+    saveReport: (report, mergeInto, token) => state.user ? move('report', { report,mergeInto,token })
+      : enter({ ...guest, report: { data:report, notes:{}, overrides:{} } }),
     reset: () => state.user ? move('demo') : enter(guest),
     open: reportId => move('open', {reportId}),
+    rename: (reportId,name) => move('rename',{reportId,name}),
     remove: reportId => move('delete', {reportId}),
     logout: () => state.user ? move('logout') : enter(null),
     note: (key, value) => saved && request('note', {reportId:state.report.id, key, value}),
@@ -214,6 +219,8 @@ export function AccountMenu() {
     try { await action(); } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
+  const history = account.report?.batches || [];
+  const latest = history.find(row => !row.undone);
   if (!account.user) return <button className="ea-guest" type="button" onClick={() => {
     if (!account.report || window.confirm('Leave this temporary report and sign in? Unsaved changes will be lost.')) account.logout();
   }}>Sign in</button>;
@@ -223,7 +230,7 @@ export function AccountMenu() {
       aria-label="Account and saved reports" ref={toggle} onClick={() => setOpen(v => !v)}>{initials}</button>
     {open && <section className="ea-popover" aria-label="Account">
       <strong>{account.user.name}</strong><span>{account.user.email}</span>
-      <h2>Saved reports <span>{account.reports.length} / 30</span></h2>
+      <h2>Portfolios & reports <span>{account.reports.length} / 30</span></h2>
       {!account.reports.length && <p>Import trades to save your first report. The sample data stays in demo mode.</p>}
       {account.reports.map(item => {
         const current = item.id === account.report?.id;
@@ -232,11 +239,26 @@ export function AccountMenu() {
             <strong>{item.name}</strong>
             <span>{current ? 'Current · ' : ''}{item.kind === 'csv' ? 'CSV' : 'Groww'} · {new Date(item.saved).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' })}</span>
           </button>
+          {item.kind==='groww' && <button type="button" disabled={busy} className="mg-rename" aria-label={'Rename '+item.name} onClick={()=>{
+            const name=window.prompt('Portfolio name (up to 64 characters)',item.name)?.trim();
+            if(name && name!==item.name) run(()=>account.rename(item.id,name));
+          }}>Rename</button>}
           <button type="button" disabled={busy} aria-label={'Delete ' + item.name} onClick={() => {
             if (window.confirm('Permanently delete “' + item.name + '” and its notes from this account?')) run(() => account.remove(item.id));
           }}>Delete</button>
         </div>;
       })}
+      {!!history.length && <details className="mg-history">
+        <summary>Import history · {history.length}</summary>
+        {history.map(row => <div key={row._id}>
+          <strong>{row.name}</strong>
+          <span>{new Date(row.saved).toLocaleString('en-IN')}</span>
+          <span>{row.undone ? 'Undone' : row.added + ' executions added · ' + row.skipped + ' skipped'}</span>
+          {latest===row && row.revision>1 && <button className="ea-logout" disabled={busy}
+            onClick={()=>{if(window.confirm('Remove only the executions added by this merge? Notes on removed trades will be hidden.'))run(()=>account.undo(row._id));}}>
+            Undo latest merge</button>}
+        </div>)}
+      </details>}
       {error && <div role="alert" className="ea-error">{error}</div>}
       <button type="button" className="ea-logout" disabled={busy} onClick={() => run(account.logout)}>Sign out</button>
     </section>}

@@ -1,0 +1,97 @@
+.mg-preview,.mg-history {color:#e8f1ff;overflow-wrap:anywhere;font:15px/1.55 Inter,"Segoe UI",Arial,sans-serif;margin-bottom:16px}
+.mg-preview p {display:block;color:#aec3db;margin:4px 0 12px}
+.mg-counts {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mg-counts span {font-size:14px;padding:12px;background:#0b1626;border:1px solid #293c50;border-radius:10px}
+.mg-counts b {display:block;font-size:24px;color:#7ed8ff}
+.mg-counts span:first-child b {color:#61e8b8}
+.mg-counts span:last-child b {color:#ffc56c}
+.mg-preview summary,.mg-history summary {color:#8ed7ff;padding:14px 0;cursor:pointer;font-weight:600}
+.mg-scroll {max-height:235px;overflow:auto}
+.mg-scroll table {width:100%;color:inherit;font-size:14px;white-space:nowrap}
+.mg-scroll td,.mg-scroll th {padding:7px;border-bottom:1px solid #34465c;text-align:left}
+.mg-preview button {padding:7px 12px;border-radius:8px;background:#182d43;color:#e8f4ff;border:1px solid #354c65;margin:6px 0}
+.mg-preview button:disabled {opacity:.5}
+.mg-history>div {padding:9px 0;border-top:1px solid #32445c}
+.pf-picker {min-width:0;border:0;padding:0;margin:0 0 20px;color:#dae9fb;font-size:15px}
+.pf-picker legend {float:none;font-weight:650;font-size:17px;margin:0 0 10px}
+.pf-picker>label {display:block}
+.pf-picker select,.pf-picker input:not([type=radio]) {display:block;width:100%;padding:11px;font-size:16px;color:#fff;background:#091526;border:1px solid #425e7b;border-radius:9px;margin:5px 0}
+.pf-picker small {color:#afc5df;font-size:14px}
+.pf-check {display:block;margin:12px 0}
+.ea-report>button:first-child {grid-row:1/3}
+.ea-report .mg-rename {font-size:13px;color:#87dcfe;padding-bottom:0}
+.pf-scroll {overflow-x:auto;scrollbar-width:thin;scrollbar-color:#476982 #101c2b}
+.tl-app .im-panel,.im-panel.tl-modal-panel {
+  width:100%;max-width:530px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);
+  background:#101b2c;color:#eff6ff;border:1px solid #31445b;border-radius:20px;
+  box-shadow:0 22px 80px #02061799;overflow:auto;overscroll-behavior:contain;
+  font:15px/1.45 Inter,"Segoe UI",sans-serif; color-scheme:dark;
+}
+.im-panel * {box-sizing:border-box}
+.tl-app .im-panel.im-review {max-width:640px}
+.im-panel .im-header,.im-actions {display:flex;align-items:center;gap:12px;padding:19px 24px}
+.im-header {border-bottom:1px solid #28394e}
+.im-header h2 {font-size:21px;font-weight:680;letter-spacing:-.5px;margin:0;outline:none}
+.im-mark,.im-header button {display:grid;place-items:center;width:38px;height:38px;border-radius:11px}
+.im-mark {background:#163837;color:#71e8cc}
+.im-panel button {font:inherit;font-weight:600;cursor:pointer}
+.im-panel button:disabled {opacity:.54;cursor:default}
+.im-header button {margin-left:auto;background:none;border:0;color:#b0c0d6}
+.im-header button:hover,.im-back:hover {background:#223550}
+.im-body {padding:22px 24px}
+.im-panel .pf-options {display:grid;grid-template-columns:1fr 1fr;border:1px solid #293c51;padding:4px;border-radius:12px;background:#0a1322;margin-bottom:18px}
+.im-panel .pf-options label {display:grid;place-items:center;position:relative;color:#b8c8df;cursor:pointer;font-weight:600;border-radius:8px;min-height:42px;text-align:center}
+.im-panel .pf-options label.chosen {color:#fff;background:#23416a;box-shadow:inset 0 0 0 1px #42669b}
+.im-panel .pf-options input,.im-drop input,.im-csv input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.im-panel .pf-picker {margin-bottom:16px}
+.im-panel .pf-picker select,.im-panel .pf-picker input[maxlength] {margin:7px 0 0;min-height:46px}
+.im-panel .pf-picker>label,.im-csv label {font-weight:600}
+.im-drop,.im-csv label {position:relative;display:flex;align-items:center;flex-direction:column;gap:6px;cursor:pointer;background:#0c1929;border:1px dashed #537396;border-radius:13px;padding:24px 12px;text-align:center;overflow-wrap:anywhere}
+.im-drop svg {color:#85baff;margin-bottom:5px}
+.im-drop strong {font-size:16px;max-width:100%}
+.im-drop span,.im-panel .im-note {font-size:14px;color:#b0c2da}
+.im-drop b,.im-mode,.im-csv span {color:#8ac4ff}
+.im-drop.selected,.im-drop.dragging,.im-drop:hover,.im-csv label:hover {border-color:#53d7bb;background:#102931}
+.im-drop.selected svg {color:#66e5c4}
+.im-panel .im-note {margin:14px 0 0}
+.im-panel .im-note strong {color:#d7e5fa;font-weight:600}
+.im-csv label+label {margin-top:14px}
+.im-panel .mg-preview {margin:0}
+.im-panel .mg-preview>strong {font-size:17px}
+.im-panel .mg-preview summary {padding-bottom:4px}
+.im-panel .mg-counts span {padding:10px}
+.im-panel .mg-counts {margin-bottom:12px}
+.im-panel .pf-check {cursor:pointer}
+.im-panel .pf-check input {accent-color:#69e6c3;width:18px;height:18px;vertical-align:middle}
+.im-panel [role=alert] {color:#ffb9ae;margin:14px 0 0}
+.im-error {display:flex;align-items:center;gap:8px}
+.im-error svg {flex:none}
+.im-actions {justify-content:flex-end;border-top:1px solid #28394e;gap:8px;padding-block:16px;background:#101b2c;position:sticky;bottom:0}
+.im-actions button {min-height:44px;border-radius:10px;padding:0 15px;border:1px solid transparent}
+.im-actions .im-back {color:#d3e1f5;border-color:#374a62;background:transparent}
+.im-actions .im-mode {background:none;padding:0;margin-right:auto;font-size:14px}
+.im-mode:hover {text-decoration:underline}
+.im-actions .im-next {background:#2863e9;color:white}
+.im-next:enabled:hover {background:#3875ff}
+.im-panel button:focus-visible,.im-panel select:focus,.im-panel input[maxlength]:focus,.im-drop:focus-within,.im-panel .pf-options label:focus-within,.im-csv label:focus-within {outline:2px solid #74e3cd;outline-offset:2px}
+@media(max-width:480px){
+ .im-panel .im-header,.im-body,.im-actions {padding:16px}
+ .im-panel .pf-options label,.im-panel .im-actions button {font-size:14px}
+ .im-panel .im-actions {flex-wrap:wrap}
+ .im-actions button {padding:0 10px}
+ .im-panel .mg-counts span {font-size:12px;padding:7px 4px}
+ .im-panel .mg-counts b {font-size:20px}
+}
+.im-panel .im-header,.im-panel .im-actions {gap:0}
+.im-mark {margin-right:12px}
+.im-actions button+button {margin-left:8px}
+.im-drop strong {margin:4px 0}
+.im-drop {gap:0}
+.im-drop>*:not(input) {pointer-events:none}
+.im-panel .im-next,.im-panel .im-back {white-space:nowrap}
+@media(max-width:380px) {
+ .im-panel .im-actions {padding:12px}
+ .im-actions button+button {margin-left:5px}
+ .im-panel .im-actions button {font-size:13px;padding-inline:7px}
+ .im-panel .im-actions .im-mode {padding:0}
+}

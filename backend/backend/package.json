@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "tradelens-market-backend": "file:.."
+  }
+}

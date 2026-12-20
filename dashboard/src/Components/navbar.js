@@ -46,10 +46,10 @@ export default function Navbar({ searchQuery = '', setSearchQuery, onImportClick
           </button>}
         </div>
         <div className="ea-tools">
-          <button className="exd-import" title="Import trades and CMP" type="button" onClick={onImportClick}
-            aria-haspopup="dialog" aria-label="Import trades and CMP">
+          <button className="exd-import" title="Import trades" type="button" onClick={onImportClick}
+            aria-haspopup="dialog" aria-label="Import trades">
             <Upload size={18} aria-hidden="true" />
-            <span>Import<span className="exd-import-extra"> trades &amp; CMP</span></span>
+            <span>Import<span className="exd-import-extra"> trades</span></span>
           </button>
           <AccountMenu/>
         </div>

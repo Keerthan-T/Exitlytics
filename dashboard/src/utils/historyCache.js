@@ -1,10 +1,10 @@
+import { accountCache } from './accountCache';
 import { validateHistory } from './historyApi';
 
 export const HISTORY_CACHE_KEY = 'tradelens:yahoo:daily-history:v1';
 const MAX_ENTRIES = 30;
-function getStorage() {
-  try { return typeof window !== 'undefined' ? window.localStorage : null; }
-  catch { return null; }
+function getStorage(storage) {
+  return storage === undefined ? accountCache('history') : storage;
 }
 // Cache market candles, not order history or computed personal trade metrics.
 function keyFor({ security, startDate, endDate }) {

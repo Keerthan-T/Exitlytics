@@ -67,7 +67,7 @@ export default function Home({
           </div>
         </div>
         <div className="tl-chart-column">
-          <TradeChart trade={selectedTrade} priceSource={priceSource} />
+          <TradeChart transactions={rawTransactions} trade={selectedTrade} priceSource={priceSource} />
         </div>
       </div>
       {/* Keep the updated exit analysis beneath the original dashboard. */}

@@ -34,7 +34,7 @@ export default function HomePage() {
           <span aria-hidden="true">0{i+1}</span>
           <h3>{title}</h3><p>{copy}</p>
         </li>)}</ol>
-        <p className="xl-note">Sign in to save parsed orders, CSV imports and notes on this computer. Guest reports are temporary. Market requests use security details and the dates you choose.</p>
+        <p className="xl-note">Sign in to save parsed orders, CSV imports and notes in your account. Guest reports are temporary. Market requests use security details and the dates you choose.</p>
       </section>
     </main>
   );
