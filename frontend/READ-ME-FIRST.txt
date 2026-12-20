@@ -1,0 +1,46 @@
+Exitlytics landing page
+
+Install in your current React project
+
+1. Back up your frontend/src and frontend/public folders outside the project.
+2. Extract this ZIP to a temporary folder. Open the extracted frontend folder.
+3. Copy its src and public folders into your existing frontend folder, alongside
+   package.json. Merge folders and replace matching files. Keep all other files.
+   The result should be frontend/src/index.js. Avoid frontend/frontend/src.
+4. Open a terminal in the existing frontend folder and run
+   npm start
+   If it was already running, stop it with Ctrl+C and restart it.
+5. Open http://localhost:3000/ and refresh with Ctrl+F5 if needed.
+
+Check the page
+
+- Expect one Exitlytics navbar, the "Every exit tells a story." example and
+  one footer. Try changing the time period or the number of shares held.
+- http://localhost:3000/#orderbook opens the interactive ledger preview.
+  Select a stock, change the filter or choose Watch demo. The sample data
+  and video work independently of the market backend.
+- http://localhost:3000/#example opens the IPO simulator.
+- http://localhost:3000/#how-it-works opens the instructions.
+- Both Open dashboard buttons point to http://localhost:3001/. Start your
+  separate dashboard on port 3001 to use them. Edit DASHBOARD in
+  src/LandingPage/shared.js if your address changes.
+
+File guide
+
+src/index.js renders the navbar, home page and footer once at /.
+src/LandingPage/navbar.js contains the header and navigation.
+src/LandingPage/footer.js contains the footer.
+src/LandingPage/shared.js keeps the logo and dashboard link in one place.
+src/LandingPage/Home/homePage.js contains the introduction and instructions.
+src/LandingPage/Home/TradeExample.jsx contains the sample IPO chart and slider.
+src/LandingPage/Home/OrderbookPreview.jsx contains the ledger preview and player.
+src/LandingPage/exitlytics.css styles the page.
+public/exitlytics-tour.mp4 and public/exitlytics-tour.webm are the same demo
+in two formats for browser compatibility.
+
+This update uses your existing React project, including react-router-dom,
+src/index.css and public/index.html. Keep those files and your package files.
+Your pasted index.js had only the / route. If you added routes since then,
+retain them alongside / in Routes. The old combined ExitlyticsLanding.jsx
+is no longer imported. Leave it in place if you want to keep it as a backup.
+No changes are needed in the dashboard or backend.

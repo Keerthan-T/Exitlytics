@@ -1,0 +1,155 @@
+/* These rules are limited to the IPO section below the existing dashboard.
+   Extra specificity keeps the base chart stylesheet from shrinking controls. */
+.ex-ui.ex-history {
+  --ld-size:max(16px,1rem);
+  --ld-label:max(15px,.95rem);
+  --ld-target:48px;
+  font-size:var(--ld-size);
+}
+.ex-history .ex-bar .ex-kicker, .ex-history .ld-panel .ex-kicker {
+  font-size:max(14px,.875rem); letter-spacing:1px;
+}
+.ex-ui.ex-history h3 { font-size:max(21px,1.32rem) }
+.ex-ui.ex-history h3 span { font-size:var(--ld-size) }
+.ex-history .ex-bar .ex-btn,.ex-history .ld-form .ex-btn {
+  font-size:var(--ld-size); min-height:var(--ld-target); padding:10px 20px; font-weight:600
+}
+.ex-ui.ex-history .ex-extras {
+  grid-template-columns:minmax(0,1fr); gap:0; padding-top:6px; padding-bottom:6px
+}
+.ex-history .ex-extras > details + details { border-top:1px solid #32435b }
+.ex-history .ex-extras > details[open] { padding-bottom:18px }
+.ex-ui.ex-history summary {
+  display:flex; align-items:center; justify-content:space-between; list-style:none;
+  width:100%; min-height:60px; padding:12px 10px; font-size:max(17px,1.07rem);
+  color:#e3efff; overflow-wrap:anywhere; border-radius:10px; font-weight:600;
+}
+.ex-ui.ex-history summary::-webkit-details-marker { display:none }
+.ex-ui.ex-history summary::after {
+  content:""; display:block; flex:0 0 auto; width:10px; height:10px; margin:-5px 9px 0 18px;
+  transform:rotate(45deg); border-right:2px solid #92cdfd; border-bottom:2px solid #92cdfd
+}
+.ex-ui.ex-history details[open] > summary::after { transform:rotate(225deg); margin-top:5px }
+.ex-ui.ex-history summary:hover { background:#192b43; color:white }
+.ex-ui.ex-history summary:focus-visible,
+.ex-ui.ex-history button:focus-visible,
+.ex-ui.ex-history input:focus-visible,
+.ex-ui.ex-history select:focus-visible { outline:3px solid #99d9ff; outline-offset:3px }
+.ex-ui.ex-history .ex-note,.ex-ui.ex-history .ex-orders li { font-size:var(--ld-size); line-height:1.6 }
+.ex-ui.ex-history .ex-orders { max-width:none; max-height:320px }
+.ex-ui.ex-history .ex-orders li { overflow-wrap:anywhere; padding:12px }
+.ex-ui.ex-history .ex-note { margin:8px 10px 2px }
+.ex-ui.ex-history .ex-periods button { min-height:54px; font-size:var(--ld-label); padding:8px 3px }
+.ex-ui.ex-history .ex-periods b { font-size:var(--ld-size); overflow-wrap:anywhere }
+.ex-history .ex-choice > div:first-child, .ex-history .ex-answer p,
+.ex-ui.ex-history .ex-caption,.ex-ui.ex-history .ex-foot, .ex-ui.ex-history .ex-legend,
+.ex-ui.ex-history .ex-edge, .ex-ui.ex-history dt { font-size:var(--ld-label) }
+.ex-ui.ex-history .ex-edge button,.ex-ui.ex-history .ex-caption button,
+.ex-ui.ex-history .ex-legend label { font-size:var(--ld-size); min-height:44px }
+.ex-ui.ex-history .ex-legend label { display:inline-flex; align-items:center; cursor:pointer }
+.ex-ui.ex-history .ex-legend input { width:19px; height:19px; cursor:pointer }
+.ex-ui.ex-history .ex-facts dd { font-size:var(--ld-size) }
+
+/* Let the entire disclosure row toggle the comparison, including its chevron. */
+.ex-history .ld-panel {
+  min-width:0; margin:0 24px 20px; border:1px solid #385a7d; border-radius:13px;
+  background:#101d30; font-variant-numeric:tabular-nums
+}
+.ex-history .ld-panel[open] { background:#0d1829 }
+.ex-ui.ex-history .ld-panel > summary {
+  background:#152b47; font-size:max(20px,1.25rem); padding:16px 20px; line-height:1.35;
+  letter-spacing:-.2px; min-height:76px; color:#f0f7ff; border-radius:12px
+}
+.ex-ui.ex-history .ld-panel > summary:hover { background:#1c395d }
+.ex-ui.ex-history .ld-panel[open] > summary { border-radius:12px 12px 0 0 }
+.ex-history .ld-icon { width:29px; height:29px; flex:none; margin-right:16px; color:#81d5ff }
+.ex-history .ld-panel > summary span { flex:1; min-width:0 }
+.ex-history .ld-panel > summary small {
+  display:block; font-size:var(--ld-label); color:#bfd6ed; font-weight:400; margin-top:4px; letter-spacing:0
+}
+.ex-history .ld-content { padding:18px 22px 20px }
+.ex-history .ld-caption,.ex-history .ld-alert {
+  font-size:var(--ld-label); color:#baccdf; line-height:1.55; overflow-wrap:anywhere; margin-top:12px
+}
+.ex-history .ld-content > .ld-caption:first-child { margin:0; font-size:var(--ld-size) }
+.ex-history .ld-alert { color:#ffd18a }
+.ex-history .ld-form {
+  display:grid; align-items:end; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(220px,.82fr);
+  gap:16px; margin:18px 0 2px
+}
+.ex-history .ld-form label {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:8px; color:#e3edff;
+  font-size:var(--ld-size); font-weight:550; min-width:0
+}
+.ex-history .ld-form input {
+  background:#081324; color:var(--ex-ink); border:1px solid #58718e; border-radius:8px;
+  padding:10px 14px; min-height:50px; font:inherit; font-size:max(18px,1.125rem); min-width:0;
+  width:100%; max-width:100%; margin:0; line-height:1.45
+}
+.ex-history .ld-form input::-webkit-calendar-picker-indicator { padding:3px; cursor:pointer }
+.ex-history .ld-form .ex-btn { min-height:50px; color:white; background:#215dc9; border-color:#4689f6 }
+.ex-history .ld-form .ex-btn:enabled:hover { background:#296bde }
+.ex-history .ld-result { margin-top:22px; border-top:1px solid #32435b }
+.ex-history .ld-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; padding:20px 0 4px
+}
+.ex-history .ld-heading h4 { font-size:max(28px,1.8rem); line-height:1.25; overflow-wrap:anywhere }
+.ex-history .ld-heading h4 span { font-size:var(--ld-size); font-weight:550; display:inline-block; margin-left:4px }
+.ex-history .ld-switch { display:flex; border-radius:10px; padding:4px; background:#071322; border:1px solid #34465d; max-width:100% }
+.ex-history .ld-switch button {
+  color:#c1d3e8; padding:7px 13px; font-size:var(--ld-size); border-radius:7px;
+  border:1px solid transparent; min-height:var(--ld-target); overflow-wrap:anywhere
+}
+.ex-history .ld-switch button:hover { background:#14253a }
+.ex-history .ld-switch button[aria-pressed=true] { color:#f4f9ff; background:#193c61; border-color:#5494d0 }
+.ex-history .ld-story { margin:8px 0 18px; color:#d9e8fb; font-size:max(17px,1.07rem) }
+.ex-history .ld-matrix { border-bottom:1px solid #30415a }
+.ex-history .ld-row {
+  display:grid; grid-template-columns:.85fr 1.15fr 1.05fr 3.6fr; gap:16px; align-items:center;
+  border-top:1px solid #30415a; padding:13px 0; font-size:max(17px,1.07rem); text-align:right
+}
+.ex-history .ld-row > span { min-width:0; overflow-wrap:anywhere }
+.ex-history .ld-row > span:first-child { text-align:left; font-weight:600 }
+.ex-history .ld-header { color:#bad1e6; font-size:var(--ld-label); font-weight:550 }
+.ex-history .ld-delta { display:grid; grid-template-columns:minmax(0,1fr) minmax(136px,auto); align-items:center; gap:16px }
+.ex-history .ld-track { position:relative; height:8px; background:#233753; border-radius:5px }
+.ex-history .ld-track i { position:absolute; height:100%; top:0; border-radius:4px; background:currentColor }
+.ex-history .ld-track::after { content:""; position:absolute; background:#bed0e9; left:50%; width:1px; height:18px; top:-5px }
+.ex-history .ld-narrow { display:none }
+@media(max-width:940px) {
+  .ex-history .ld-track { display:none }
+  .ex-history .ld-delta { display:block }
+  .ex-history .ld-row { grid-template-columns:.8fr 1.2fr 1.15fr 1.65fr; gap:10px }
+  .ex-history .ld-form { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ex-history .ld-form .ex-btn { grid-column:1/-1 }
+  .ex-history .ld-switch { margin-top:8px }
+}
+@media(max-width:700px) {
+  .ex-history .ld-panel { margin:0 14px 16px }
+  .ex-history .ld-content { padding:15px }
+  .ex-ui.ex-history .ld-panel > summary { padding:14px; font-size:max(18px,1.125rem) }
+  .ex-history .ld-icon { display:none }
+  .ex-ui.ex-history summary::after { margin-right:4px; margin-left:12px }
+  .ex-history .ld-row { grid-template-columns:minmax(0,1fr) auto; gap:5px 8px; text-align:left }
+  .ex-history .ld-row > span:nth-child(2) { text-align:right; font-weight:600 }
+  .ex-history .ld-row > span:nth-child(3) { grid-column:1/-1; font-size:var(--ld-label); color:#bfd2e9; text-align:right }
+  .ex-history .ld-delta { grid-column:1/-1; display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px }
+  .ex-history .ld-narrow { display:inline; font-size:var(--ld-label); color:#bfd2e9 }
+  .ex-history .ld-header { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .ex-history .ld-switch { width:100% }
+  .ex-history .ld-switch button { flex:1; padding:8px; line-height:1.35 }
+  .ex-ui.ex-history .ex-periods { gap:1px; padding:2px }
+  .ex-ui.ex-history .ex-periods button { font-size:var(--ld-label) }
+  .ex-ui.ex-history .ex-periods b { font-size:var(--ld-label) }
+  .ex-ui.ex-history .ex-bar .ex-btn { margin-top:8px }
+}
+@media(max-width:560px) {
+  .ex-history .ld-form { grid-template-columns:minmax(0,1fr) }
+  .ex-history .ld-heading h4 span { display:block; margin:5px 0 }
+  .ex-ui.ex-history .ex-bar .ex-btn { width:100% }
+}
+@media(max-width:410px) {
+  .ex-ui.ex-history .ex-periods { grid-template-columns:minmax(0,1fr) }
+  .ex-ui.ex-history .ex-periods button { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; min-height:48px }
+  .ex-ui.ex-history .ex-periods b { margin:0; text-align:right; padding-left:8px }
+}

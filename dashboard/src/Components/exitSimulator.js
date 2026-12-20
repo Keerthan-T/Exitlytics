@@ -25,11 +25,18 @@ function Scenario({ plan, trade, history, dates }) {
   return <div className="ex-sim-body">
     <div className="ex-sim-controls">
       <label className="ex-sim-date">Sell the held shares at this close
-        <select value={date} onChange={e => setDate(e.target.value)}>
-          {dates.map(c => <option value={c.date} key={c.date}>
-            {dateText(c.date)} · {money(c.close)}{c.date === lastSale ? ' (final sale day)' : ''}
-          </option>)}
-        </select>
+        <span className="ex-sim-picker">
+          <select value={date} onChange={e => setDate(e.target.value)}>
+            {dates.map(c => <option value={c.date} key={c.date}>
+              {dateText(c.date)} · {money(c.close)}{c.date === lastSale ? ' (final sale day)' : ''}
+            </option>)}
+          </select>
+          {/* Native selection and keyboard behavior, with a wrapping face on small screens. */}
+          <span className="ex-sim-selected" aria-hidden="true">
+            <span>{dateText(date)}{date === lastSale ? ' · Final sale' : ''}</span>
+            <b>{money(result.close)}</b>
+          </span>
+        </span>
       </label>
       <div className="ex-sim-quantity">
         <label>Shares held back

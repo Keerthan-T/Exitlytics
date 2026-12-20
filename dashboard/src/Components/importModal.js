@@ -1,8 +1,10 @@
+import { useAccount } from './accountAccess';
 import React, { useEffect, useRef, useState } from 'react';
 import { FileSpreadsheet, Upload, X, AlertCircle } from 'lucide-react';
 
 
 export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
+  const account = useAccount();
   const [mode, setMode] = useState('excel');
   const [excelFile, setExcelFile] = useState(null);
   const [brokerFile, setBrokerFile] = useState(null);
@@ -171,7 +173,9 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
           </button>
           {error && <div className="alert alert-danger py-2 px-3 d-flex align-items-start gap-2 small" role="alert"><AlertCircle size={17} className="flex-shrink-0 mt-1" /><span>{error}</span></div>}
           {busy && <p className="small text-info" role="status">Reading and validating your report…</p>}
-          <p className="small text-secondary mb-3">Files are processed in your browser. Price refresh sends only security identifiers to the local backend, not your trade history. A successful import replaces dashboard data.</p>
+          <p className="small text-secondary mb-3">{account.user
+            ? 'Import saves parsed Groww orders or both CSV texts to your account on this PC. Open saved reports from your initials menu.'
+            : 'Guest imports and notes are temporary. Sign in before importing to save a report.'} Market refresh sends security details to the price service.</p>
           <div className="d-flex justify-content-end gap-2 pt-3 border-top border-secondary">
             <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={close}>Cancel</button>
             <button type="submit" className="btn btn-primary d-inline-flex align-items-center gap-2" disabled={busy || (mode === 'excel' ? !excelFile : !brokerFile || !cmpFile)}>

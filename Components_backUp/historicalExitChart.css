@@ -1,8 +1,0 @@
-.tl-history-extra { border-top: 1px solid #334155; padding-top: 1.25rem; }
-.tl-history-svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: .75rem; touch-action: pan-y; }
-.tl-history-legend { display:flex; flex-wrap:wrap; gap: .5rem 1.2rem; color:#38bdf8; font-size:.78rem; margin-bottom:.6rem; }
-.tl-history-legend .tl-h-buy {color:#34d399} .tl-history-legend .tl-h-sell {color:#fb7185} .tl-history-legend .tl-h-range {color:#94a3b8} .tl-history-legend span:last-child {color:#fbbf24}
-.tl-history-readout { min-height:2.5rem; padding:.65rem; color:#cbd5e1; overflow-wrap:anywhere; }
-.tl-history-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:.6rem; }
-.tl-history-metrics > div { background:#111827; border:1px solid #334155; border-radius:.6rem; padding:.8rem; }
-.tl-history-metrics span { display:block; color:#94a3b8; font-size:.78rem; } .tl-history-metrics strong {display:block;color:#e2e8f0;font-size:1.1rem;margin-top:.3rem;}

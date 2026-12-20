@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import TradeJournal from './tradeJournal';
 import SubNav from './subNav';
 import KpiCards from './kpiCards';
 import TradeTable from './tradeTable';
@@ -11,10 +12,17 @@ export default function Home({
   setSelectedId, tableFilter, setTableFilter, priceSource,
   keyboardEnabled = true, tradeScope, setTradeScope, scopeCounts, onClassificationChange,
   marketRefreshEnabled, onRefreshPrices, refreshing, marketSnapshot, refreshError,
-  rawTransactions, isExcelMode
+  rawTransactions, isExcelMode, journalTrades, journalSearch, setJournalSearch
 }) {
+  const journalOpen = activeTab === 'journal';
+  const [visited, setVisited] = useState(journalOpen);
+  function changeTab(tab) {
+    if (tab === 'journal') setVisited(true);
+    setActiveTab(tab);
+  }
+
   useEffect(() => {
-    if (!keyboardEnabled) return;
+    if (!keyboardEnabled || journalOpen) return;
     const handleKeyDown = (event) => {
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
@@ -29,13 +37,17 @@ export default function Home({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [keyboardEnabled, filteredTrades, selectedTrade?.id, setSelectedId]);
+  }, [keyboardEnabled, journalOpen, filteredTrades, selectedTrade?.id, setSelectedId]);
 
   return (
-    <div className="container-fluid p-4">
-      <SubNav activeTab={activeTab} setActiveTab={setActiveTab} tradesCount={tradesCount} brokerFileName={brokerFileName} cmpFileName={cmpFileName} onReset={onReset}
+    <div className={'container-fluid p-4' + (journalOpen ? ' tj-open' : '')}>
+      <SubNav activeTab={activeTab} setActiveTab={changeTab} tradesCount={tradesCount}
+        journalCount={isExcelMode ? tradesCount : tradesCount * 2} brokerFileName={brokerFileName} cmpFileName={cmpFileName} onReset={onReset}
         marketRefreshEnabled={marketRefreshEnabled} onRefreshPrices={onRefreshPrices}
         refreshing={refreshing} marketSnapshot={marketSnapshot} refreshError={refreshError} />
+      {/* Both views retain their state. Never apply a ledger verdict filter to the journal. */}
+      {visited && <TradeJournal active={journalOpen} trades={journalTrades} orders={rawTransactions}
+        excel={isExcelMode} fileName={brokerFileName} query={journalSearch} setQuery={setJournalSearch} />}
       <div className="tl-scope-bar mt-4">
         <div className="tl-scope-tabs" role="group" aria-label="Trade type">
           {[['all', 'All Trades'], ['ipo', 'IPO Trades'], ['stock', 'Regular Stocks']].map(([key, label]) => (

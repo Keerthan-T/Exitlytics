@@ -1,0 +1,4 @@
+symbol,name,qty,buy,sell,buyDate,sellDate
+SAMPLEA,Sample Industries,40,350,412,2026-10-13,2026-10-14
+SAMPLEB,Sample Systems,20,750,710,2026-11-17,2026-11-18
+SAMPLEC,Sample Retail,12,540,598,2026-09-16,2026-11-05

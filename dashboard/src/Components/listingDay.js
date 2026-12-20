@@ -41,16 +41,16 @@ function ListingResult({ input, selection }) {
         <div role="row" className="ld-row" key={label}>
           <span role="rowheader">{label}</span>
           <span role="cell">{money(p.price)}</span>
-          <span role="cell">{percent(p.change, 2, true)}</span>
+          <span role="cell">{percent(p.change, 2, true)}<span className="ld-narrow" aria-hidden="true"> vs issue</span></span>
           <span role="cell" className={'ld-delta ' + tone(p.delta)}>
             <span aria-hidden="true" className="ld-track">
               <i style={{width: (Math.abs(p.delta)/scale*50) + '%', [p.delta < 0 ? 'right' : 'left']:'50%'}}/>
-            </span><b>{signed(p.delta)}</b>
+            </span><span className="ld-narrow" aria-hidden="true">Exit difference </span><b>{signed(p.delta)}</b>
           </span>
         </div>
       )}
     </div>
-    <p className="ld-caption">Exit difference compares your actual proceeds with selling {count === 1 ? 'one share' : 'the same ' + count + ' shares'} at each price.
+    <p className="ld-caption">A positive difference means your sales brought in more than selling at that price.
       {' '}High and low cover the full session. They may have occurred before your sale.</p>
     {(result.outside || input.mixedVenue) && <p className="ld-alert" role="status">
       {input.mixedVenue && 'Some sales used a different exchange. '}
@@ -141,9 +141,9 @@ function ListingForm({ input, history, busy, onBusy }) {
   }
 
   return <>
-    <p className="ld-caption">Confirm the listing date and issue price for {input.security.symbol} on {input.security.exchange}.
-      {' '}The suggested values come from your first sale and average purchase cost. Correct them if they differ from the IPO details.</p>
-    <form className="ld-form" onSubmit={compare}>
+    <p className="ld-caption">Check the IPO details for <strong>{input.security.symbol} · {input.security.exchange}</strong>.
+      {' '}We filled in your first sale date and average purchase cost. Edit either if it differs from the IPO.</p>
+    <form className="ld-form" onSubmit={compare} aria-busy={loading}>
       <label>Listing date
         <input type="date" value={date} required max={input.first} disabled={loading}
           onChange={e => edit(setDate,e.target.value)}/>
@@ -153,7 +153,7 @@ function ListingForm({ input, history, busy, onBusy }) {
           onChange={e => edit(setIssue,e.target.value)}/>
       </label>
       <button className="ex-btn" type="submit" disabled={loading || busy}>
-        {loading ? 'Loading prices…' : selection ? 'Refresh prices for this date' : 'Compare this date'}
+        {loading ? 'Loading prices…' : selection ? 'Refresh comparison' : 'Compare this date'}
       </button>
     </form>
     {error && <p className="ld-alert" role="alert">{error}</p>}
@@ -171,8 +171,18 @@ export default function ListingDay({ trade, transactions, security, history, bus
   }, [trade, transactions, security]);
   if (!input) return null;
   return <details className="ld-panel">
-    <summary>Listing-day comparison</summary>
-    <ListingForm key={JSON.stringify([input.security,input.sales,input.unitCost])}
-      input={input} history={history} busy={busy} onBusy={onBusy}/>
+    <summary>
+      <svg className="ld-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M3 4v16h18M7 15l4-5 4 3 6-8M16 5h5v5"/>
+      </svg>
+      <span>Listing-day comparison
+        <small>Compare your exit with the open, close, high and low.</small>
+      </span>
+    </summary>
+    <div className="ld-content">
+      <ListingForm key={JSON.stringify([input.security,input.sales,input.unitCost])}
+        input={input} history={history} busy={busy} onBusy={onBusy}/>
+    </div>
   </details>;
 }

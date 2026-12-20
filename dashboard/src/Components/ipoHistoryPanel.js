@@ -76,7 +76,12 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
 
   if (!enabled || trade?.tradeKind !== 'ipo') return null;
   const busy = !!key && pending === key;
-  return <section className="ex-ui ex-box ex-history" aria-label="IPO historical exit analysis">
+  // Keep the dashboard's up/down ledger shortcuts off native disclosure rows.
+  function keepSummaryFocus(event) {
+    if (event.target.closest('summary') && ['ArrowUp', 'ArrowDown'].includes(event.key)) event.stopPropagation();
+  }
+  return <section className="ex-ui ex-box ex-history" aria-label="IPO historical exit analysis"
+    onKeyDown={keepSummaryFocus}>
     <div className="ex-bar">
       <div>
         <div className="ex-kicker">IPO exit history</div>
@@ -87,6 +92,9 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
         {busy ? 'Loading history…' : history ? 'Refresh history' : 'Analyze exit history'}
       </button>}
     </div>
+    {/* Separate sibling keys prevent a stale comparison after changing stocks. */}
+    <ListingDay key={'listing-' + trade.id} trade={trade} transactions={transactions} security={security}
+      history={history} busy={busy} onBusy={setListingBusy} />
     {!plan && <p className="ex-message">{trade.status !== 'FULLY EXITED'
       ? 'The 7, 30 and 90 day comparisons become available after all shares have been sold.'
       : 'The 7, 30 and 90 day comparisons need a supported listing, matched sales and a completed day after the first sale. The requested range must fit within 366 days.'}</p>}
@@ -98,10 +106,7 @@ export default function IpoHistoryPanel({ trade, transactions = [], enabled }) {
     {analysis?.warning && <p className="ex-message ex-warn" role="status">{analysis.warning}</p>}
     {!!analysis?.windows.length && <HistoricalExitChart key={key} plan={plan} history={history}
       transactions={transactions} analysis={analysis} trade={trade} />}
-    <div key={trade.id} className="ex-extras">
-      {/* Keep the IPO session separate from the 7/30/90 days after each sale. */}
-      <ListingDay trade={trade} transactions={transactions} security={security}
-        history={history} busy={busy} onBusy={setListingBusy} />
+    <div key={'extras-' + trade.id} className="ex-extras">
       {!!analysis?.windows.length && <ExitSimulator key={key} plan={plan} trade={trade} history={history} />}
       <Orders transactions={transactions} symbol={trade.symbol}/>
       {history && <details>

@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { AccountGate, useAccount } from './Components/accountAccess';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from './Components/navbar';
 import Home from './Components/home';
 import Footer from './Components/footer';
@@ -112,25 +113,56 @@ function buildPortfolioMetrics(trades) {
   };
 }
 
+// Rebuild the existing analytics from saved inputs. Test quotes are only used on explicit import.
+function prepareReport(report, testPrices) {
+  const data = report?.data;
+  if (data?.type === 'groww') {
+    const orders = data.orders.map(order => {
+      if (!order.__exitDate) return order;
+      const rest = { ...order };
+      delete rest.__exitDate;
+      return { ...rest, date:new Date(order.date) };
+    });
+    const cached = testPrices ? null : resolveMarketSnapshot(orders);
+    return {
+      rawTransactions: orders, isExcelMode:true, csvTrades:[], brokerFileName:data.name,
+      prices:testPrices ? TEST_CMP : (cached?.prices || {}), snapshot:cached,
+      cmpName:testPrices ? 'Test CMP (fictional)' : cached ? 'Yahoo Finance · cached daily close' : 'Not fetched',
+      source:testPrices ? 'Test CMP — fictional, not live' : cached ? 'Yahoo Finance — cached closing prices, not live' : 'Market prices not fetched — use Refresh Prices'
+    };
+  }
+  return {
+    rawTransactions:[], isExcelMode:false,
+    csvTrades:parseTrades(data?.broker || SAMPLE_BROKER_CSV, data?.cmp || SAMPLE_CMP_CSV),
+    brokerFileName:data?.name || 'Zerodha_Trades_Q1.csv (demo)', prices:{}, snapshot:null,
+    cmpName:data?.cmpName || 'Demo CMP (sample)',
+    source:data ? 'Imported CMP — not a live feed' : 'Demo prices — not live'
+  };
+}
+
 export default function App() {
+  return <AccountGate><ReportApp/></AccountGate>;
+}
+
+function ReportApp() {
+  const account = useAccount();
+  const [initial] = useState(() => prepareReport(account.report, account.testPrices));
+  const { rawTransactions, isExcelMode, csvTrades, brokerFileName } = initial;
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
+  const [journalSearch, setJournalSearch] = useState('');
   const [tradeScope, setTradeScope] = useState('all');
-  const [classOverrides, setClassOverrides] = useState({});
+  const [classOverrides, setClassOverrides] = useState(account.report?.overrides || {});
   const [tableFilter, setTableFilter] = useState('all');
   const [selectedId, setSelectedId] = useState('');
-  const [rawTransactions, setRawTransactions] = useState([]);
-  const [isExcelMode, setIsExcelMode] = useState(false);
-  const [cmpData, setCmpData] = useState({});
+  const [cmpData, setCmpData] = useState(initial.prices);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [marketSnapshot, setMarketSnapshot] = useState(null);
+  const [marketSnapshot, setMarketSnapshot] = useState(initial.snapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState('');
   const refreshRef = useRef(null);
-  const [brokerFileName, setBrokerFileName] = useState('Zerodha_Trades_Q1.csv (demo)');
-  const [cmpFileName, setCmpFileName] = useState('Demo CMP (sample)');
-  const [priceSource, setPriceSource] = useState('Demo prices — not live');
-  const [csvTrades, setCsvTrades] = useState(() => parseTrades(SAMPLE_BROKER_CSV, SAMPLE_CMP_CSV));
+  const [cmpFileName, setCmpFileName] = useState(initial.cmpName);
+  const [priceSource, setPriceSource] = useState(initial.source);
 
   // Recompute all analytics when the imported transactions or price map changes.
   const trades = useMemo(() => isExcelMode
@@ -158,7 +190,9 @@ export default function App() {
     setTableFilter('all');
     setSearchQuery('');
   };
-  const changeClassification = (id, value) => {
+  const changeClassification = async (id, value) => {
+    try { await account.classify(id, value); }
+    catch (err) { window.alert(err.message); return; }
     setClassOverrides((previous) => {
       const next = { ...previous };
       if (value === 'auto') delete next[id];
@@ -178,14 +212,10 @@ export default function App() {
   // Never show a stock that is hidden by the current search/filter.
   const selectedTrade = filteredTrades.find((t) => t.id === selectedId) || filteredTrades[0];
 
-  const clearMarketSnapshot = () => {
-    // A reset or new import must never receive a late response for the old report.
+  useEffect(() => () => {
     refreshRef.current?.abort();
     refreshRef.current = null;
-    setRefreshing(false);
-    setMarketSnapshot(null);
-    setRefreshError('');
-  };
+  }, []);
 
   const handleRefreshPrices = async () => {
     if (!isExcelMode || !rawTransactions.length || refreshRef.current) return;
@@ -223,74 +253,38 @@ export default function App() {
       : 'Yahoo Finance — closing price unavailable for this security'
     : priceSource;
 
-  const resetSelection = () => {
-    setSelectedId('');
-    setSearchQuery('');
-    setTableFilter('all');
-    setActiveTab('overview');
-    setTradeScope('all');
-    setClassOverrides({});
+  const handleReset = async () => {
+    try { await account.reset(); } catch (err) { window.alert(err.message); }
   };
-
-  // Import locally; actual market prices are fetched only on explicit refresh.
+  const handleImportClick = () => setIsImportModalOpen(true);
   const handleExcelImport = async (file, { useTestPrices = false } = {}) => {
-    if (!file || !/\.xlsx$/i.test(file.name)) {
-      throw new Error('Select a Groww order history .xlsx file.');
-    }
+    if (!file || !/\.xlsx$/i.test(file.name)) throw new Error('Select a Groww order history .xlsx file.');
     const transactions = await parseGrowwExcel(file);
     const cached = useTestPrices ? null : resolveMarketSnapshot(transactions);
     const prices = useTestPrices ? TEST_CMP : (cached?.prices || {});
     const analytics = calculateStockAnalytics(transactions, prices);
     if (!analytics.length) throw new Error('No valid stock analytics found.');
 
-    // Only replace the existing dashboard after parsing and validation succeed.
-    clearMarketSnapshot();
-    setRawTransactions(transactions);
-    setCmpData(prices);
-    setMarketSnapshot(cached);
-    setIsExcelMode(true);
-    setBrokerFileName(file.name);
-    setCmpFileName(useTestPrices ? 'Test CMP (fictional)' : cached ? 'Yahoo Finance · cached daily close' : 'Not fetched');
-    setPriceSource(useTestPrices ? 'Test CMP — fictional, not live' : cached ? 'Yahoo Finance — cached closing prices, not live' : 'Market prices not fetched — use Refresh Prices');
-    resetSelection();
+    // Preserve dates while passing the parsed orders through JSON.
+    const orders = transactions.map(row => row.date instanceof Date
+      ? { ...row, date:row.date.toISOString(), __exitDate:true } : row);
+    await account.saveReport({ type:'groww', name:file.name, orders }, useTestPrices);
   };
 
-  const handleReset = () => {
-    clearMarketSnapshot();
-    setRawTransactions([]);
-    setCmpData({});
-    setIsExcelMode(false);
-    setCsvTrades(parseTrades(SAMPLE_BROKER_CSV, SAMPLE_CMP_CSV));
-    setBrokerFileName('Zerodha_Trades_Q1.csv (demo)');
-    setCmpFileName('Demo CMP (sample)');
-    setPriceSource('Demo prices — not live');
-    resetSelection();
-  };
-
-  const handleImportClick = () => {
-    setIsImportModalOpen(true);
-  };
-
-  const handleImport = (brokerText, cmpText, brokerName, cmpName) => {
-    const parsed = parseTrades(brokerText, cmpText);
-    if (!parsed.length) throw new Error('No valid trades found in the CSV file.');
-    clearMarketSnapshot();
-    setCsvTrades(parsed);
-    setRawTransactions([]);
-    setCmpData({});
-    setIsExcelMode(false);
-    setBrokerFileName(brokerName);
-    setCmpFileName(cmpName);
-    setPriceSource('Imported CMP — not a live feed');
-    resetSelection();
+  const handleImport = async (brokerText, cmpText, brokerName, cmpName) => {
+    if (!parseTrades(brokerText, cmpText).length) throw new Error('No valid trades found in the CSV file.');
+    await account.saveReport({ type:'csv', name:brokerName, cmpName, broker:brokerText, cmp:cmpText });
   };
 
   return (
     <div className="tl-app">
-      <Navbar searchQuery={searchQuery} setSearchQuery={setSearchQuery} onImportClick={handleImportClick} />
+      <Navbar searchQuery={activeTab === 'journal' ? journalSearch : searchQuery}
+        setSearchQuery={activeTab === 'journal' ? setJournalSearch : setSearchQuery}
+        onImportClick={handleImportClick} />
 
       {/* One Home component for both data sources. */}
       <Home
+        journalTrades={classifiedTrades} journalSearch={journalSearch} setJournalSearch={setJournalSearch}
         activeTab={activeTab} setActiveTab={setActiveTab}
         tradesCount={isExcelMode ? rawTransactions.length : trades.length}
         brokerFileName={brokerFileName} cmpFileName={cmpFileName}
