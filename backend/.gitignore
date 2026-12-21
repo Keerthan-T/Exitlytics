@@ -5,3 +5,20 @@ node_modules/
 .venv/
 __pycache__/
 *.pyc
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build files
+build/
+dist/
+
+# Temporary Exitlytics installers
+/Exitlytics_*/
+
+# Compressed files
+*.zip

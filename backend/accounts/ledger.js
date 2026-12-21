@@ -25,9 +25,44 @@ function mapTrade(order) {
   return {symbol,side,qty,value,date,identity,signature,raw:JSON.stringify(order)};
 }
 
+// A workbook can combine several fills. Compare the entire day and side across
+// sources. Anything ambiguous stays out of the ledger until manually reconciled.
+function crossSource(previous,orders) {
+  const saved=previous.filter(r=>r.raw).map(r=>JSON.parse(r.raw));
+  if(!orders.some(o=>o.source==='groww-cn')&&!saved.some(o=>o.source==='groww-cn'))return new Map();
+  const key=(o,s)=>{
+    const t=new Date(o.date).getTime();
+    const day=Number.isFinite(t)?new Date(t+19800000).toISOString().slice(0,10):'unknown';
+    return day+'|'+o.type+'|'+s;
+  };
+  const keys=o=>[key(o,'S'+upper(o.symbol)),...(o.isin?[key(o,'I'+upper(o.isin))]:[])];
+  const index=new Map(), incoming=new Map(),result=new Map();
+  for(const o of saved)for(const k of keys(o)){
+    if(!index.has(k))index.set(k,[]);
+    index.get(k).push(o);
+  }
+  for(const o of orders){
+    const k=keys(o)[0];
+    if(!incoming.has(k))incoming.set(k,[]);
+    incoming.get(k).push(o);
+  }
+  for(const group of incoming.values()){
+    const prior=[...new Set(keys(group[0]).flatMap(k=>index.get(k)||[]))];
+    if(!prior.length || !prior.some(o=>(o.source==='groww-cn')!==(group[0].source==='groww-cn')))continue;
+    const sum=(list,field)=>list.reduce((s,o)=>s+Number(o[field]),0);
+    const isins=new Set([...prior,...group].map(o=>upper(o.isin)).filter(Boolean));
+    const symbols=new Set([...prior,...group].map(o=>upper(o.symbol)));
+    const same=isins.size<=1 && symbols.size===1 && sum(group,'qty')===sum(prior,'qty') &&
+      Math.round(sum(group,'totalValue')*100)===Math.round(sum(prior,'totalValue')*100);
+    for(const o of group)result.set(o,same?'Duplicate':'Conflict');
+  }
+  return result;
+}
+
 // Each row without a fill ID consumes one matching occurrence. Never collapse split fills by order ID.
 function compare(previous,orders) {
   const saved=new Map(), seen=new Map(), additions=[], conflicts=[], review=[];
+  const cross=crossSource(previous,orders);
   let skipped=0;
   for(const row of previous) {
     const record=saved.get(row.identity)||{count:0,signature:row.signature};
@@ -38,7 +73,10 @@ function compare(previous,orders) {
     const stable=row.identity.startsWith('fill:');
     const dup=seen.get(row.identity);
     let status='New';
-    if (stable && (dup || prior)) {
+    if(cross.has(order)){
+      status=cross.get(order);
+      if(status==='Duplicate')skipped++; else conflicts.push(row.symbol);
+    } else if (stable && (dup || prior)) {
       if ((dup || prior.signature)!==row.signature) {status='Conflict'; conflicts.push(row.symbol);}
       else {skipped++;status='Duplicate';}
     } else if (prior && prior.count>0) { prior.count--;skipped++;status='Duplicate'; }
@@ -88,7 +126,7 @@ function ledger(models) {
     if(target) check(saved.kind==='groww' && data.type==='groww','Only Groww workbooks can be merged.');
     const id=saved?._id||options.id||randomUUID();
     const filter={owner,report:id};
-    const previous=saved?await Trade.find(filter).select('identity signature').sort({seq:1}).session(session).lean():[];
+    const previous=saved?await Trade.find(filter).select('identity signature raw').sort({seq:1}).session(session).lean():[];
     const orders=data.type==='csv'?csvOrders(data):data.orders;
     const plan=compare(previous,orders);
     if(options.migrating) {
@@ -99,7 +137,7 @@ function ledger(models) {
     if(options.preview) return {token,before:previous.length,added:plan.additions.length,skipped:plan.skipped,
       conflicts:plan.conflicts.length,review:plan.review,existing:saved?.name};
     if(options.token || target) check(options.token===token,'Report changed. Preview again.');
-    check(!plan.conflicts.length,'Conflicting trade IDs. Check the source file before importing.');
+    check(!plan.conflicts.length,'Conflicting trade IDs or daily totals. Check the source file before importing.');
     if(saved && (!target || !plan.additions.length))return id;
     check(previous.length+plan.additions.length<=100000,'Maximum 100,000 executions per report.');
     const rev=(saved?.revision||0)+1;

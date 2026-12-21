@@ -1,3 +1,5 @@
+import {readNote} from './noteReader';
+import GmailPicker from './GmailPicker';
 import './mongoImport.css';
 import { useAccount } from './accountAccess';
 import React, { useEffect, useRef, useState } from 'react';
@@ -16,6 +18,21 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
   const [excelFile, setExcelFile] = useState(null);
   const [brokerFile, setBrokerFile] = useState(null);
   const [cmpFile, setCmpFile] = useState(null);
+  const [docs,setDocs]=useState([]);
+  const [fills,setFills]=useState([]);
+  const [symbols,setSymbols]=useState({});
+  const secret=useRef(null);
+  const clearDocs=()=>{setDocs([]);setFills([]);setSymbols({});setError('');};
+  const pick=files=>{
+    clearDocs();
+    if(!Array.isArray(files)){setExcelFile(files);return;}
+    if(!files.length||files.length>5||files.some(f=>!f.name.toLowerCase().endsWith('.pdf'))) {
+      setError('Select one to five contract note PDFs.');return;
+    }
+    const accounts=new Set(files.map(f=>f.name.match(/[_ -](\d{7,})[_ -]/)?.[1]).filter(Boolean));
+    if(accounts.size>1){setError('Select documents from one Groww account at a time.');return;}
+    setDocs(files);
+  };
   const [drag,setDrag]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -103,6 +120,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
 
   const switchMode = () => {
     if (busyRef.current) return;
+    clearDocs();
     setMode((current) => current === 'excel' ? 'csv' : 'excel');
     setExcelFile(null);
     setBrokerFile(null);
@@ -114,7 +132,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
   const submit = async (event) => {
     event.preventDefault();
     if (busyRef.current) return;
-    if (mode === 'excel' && !excelFile) {
+    if (mode === 'excel' && !excelFile && !docs.length) {
       setError('Select your Groww order history workbook first.');
       return;
     }
@@ -126,10 +144,33 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
     setBusy(true);
     setError('');
     try {
+      if(docs.length && !fills.length){
+        const password=secret.current.value;
+        secret.current.value='';
+        const rows=[];
+        try {
+          for(const file of docs) rows.push(...await readNote(file,password));
+          const known={};
+          for(const row of account.report?.data?.orders||[]){
+            const id=String(row.isin||'').toUpperCase();
+            if(id && row.symbol)known[id]=known[id]===undefined||known[id]===row.symbol?row.symbol:'';
+          }
+          if(merge && account.report?.id===destination)setSymbols(known);
+          setFills(rows.sort((a,b)=>a.date.localeCompare(b.date)));
+        } finally {busyRef.current=false;setBusy(false);}
+        return;
+      }
       if(preview){
         await account.saveReport(preview.report, preview.mergeInto, preview.token);
       } else {
-        const report=mode==='excel'?await onExcelImport(excelFile)
+        const report=docs.length?{
+          type:'groww',name:'Contract notes · '+fills[0].date.slice(0,10)+' · '+docs.length+' PDF',
+          orders:fills.map(f=>{
+            const symbol=(symbols[f.isin]||'').trim().toUpperCase();
+            if(!/^[A-Z0-9&_-]{1,35}$/.test(symbol))throw new Error('Enter the matching ticker used in your workbook for each ISIN.');
+            return {...f,symbol};
+          })
+        }:mode==='excel'?await onExcelImport(excelFile)
           :await onCsvImport(await brokerFile.text(),await cmpFile.text(),brokerFile.name,cmpFile.name);
         if(account.user){
           const mergeInto=mode==='excel' && merge ? destination : undefined;
@@ -138,6 +179,8 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
             if(!merge && !name.trim()) throw new Error('Enter a portfolio name.');
             if(!merge) report.portfolioName=name.trim();
           }
+          if(docs.length && new Set(report.orders.map(o=>o.symbol)).size!==new Set(report.orders.map(o=>o.isin)).size)
+            throw new Error('Use a distinct ticker for each ISIN.');
           const result=await account.preview(report,mergeInto);
           setPreview({...result,report,mergeInto});
           setPage(0);
@@ -180,7 +223,7 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
               {preview.added>0 && <label className="pf-check"><input type="checkbox" required/> I checked that this file belongs to {preview.existing}.</label>}
               {preview.added>0 && !preview.skipped && <p role="alert">No matching executions. Check the account and date range before merging.</p>}
             </>}
-            {preview.conflicts>0 && <p role="alert">Different trades share an execution ID. Check your workbook before importing.</p>}
+            {preview.conflicts>0 && <p role="alert">An execution ID or daily total conflicts with existing trades. Check the trade history before importing.</p>}
             <details><summary>Review {preview.review.length} executions</summary>
               <div className="mg-scroll"><table><thead><tr><th>Stock</th><th>Date</th><th>Side</th><th>Qty</th><th>Value</th><th>Result</th></tr></thead>
               <tbody>{preview.review.slice(page*25,page*25+25).map((r,i)=>
@@ -200,14 +243,32 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
                 <label className={!merge?'chosen':''}><input type="radio" name="destination" checked={!merge} onChange={()=>setMerge(false)}/>Create new</label>
               </div>}
               {merge ? <label>Portfolio
-                <select required value={destination} onChange={e=>setDestination(e.target.value)}>
+                <select required={!docs.length||!!fills.length} value={destination} onChange={e=>{setDestination(e.target.value);if(fills.length)setSymbols({});}}>
                   <option value="">Choose a portfolio</option>
                   {portfolios.map(p=><option key={p.id} value={p.id}>{p.name}{p.id===account.report?.id?' (current)':''} · {new Date(p.saved).toLocaleDateString('en-IN')}</option>)}
                 </select>
               </label> : <label>New portfolio name
-                <input required maxLength={64} placeholder="e.g. Savitha" value={name} onChange={e=>setName(e.target.value)}/>
+                <input required={!docs.length||!!fills.length} maxLength={64} placeholder="e.g. Savitha" value={name} onChange={e=>setName(e.target.value)}/>
               </label>}
             </fieldset>}
+            {docs.length>0 ? <div className="cn-box">
+              <div><strong>{docs.length} contract note{docs.length===1?'':'s'}</strong>
+                <button type="button" disabled={busy} onClick={clearDocs}>Change files</button></div>
+              {!fills.length?<label>PDF password
+                <input ref={secret} type="password" autoComplete="off" disabled={busy} placeholder="Leave empty if unlocked"/>
+                <small>Read locally in this browser. The password and PDF stay out of MongoDB.</small>
+              </label>:<>
+                <p>Check the account and enter each ticker exactly as in your Groww order history. Only gross trade values are used.</p>
+                {Array.from(new Set(fills.map(f=>f.isin))).map(id=><label key={id}>{fills.find(f=>f.isin===id).name} · {id}
+                  <input required maxLength={35} placeholder="Ticker" value={symbols[id]||''} onChange={e=>setSymbols({...symbols,[id]:e.target.value.toUpperCase()})}/>
+                </label>)}
+                <div className="cn-list">{fills.map((f,i)=><p key={i}>
+                  <b>{f.type} · {f.qty} × ₹{f.price} · {f.exchange}</b> {f.name}
+                  <small>{new Date(f.date).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour12:false})} IST · ₹{f.totalValue.toFixed(2)}</small>
+                </p>)}</div>
+                <label><input type="checkbox" required/> I verified these trades and the portfolio. IPO allotment buys must already be recorded for accurate returns.</label>
+              </>}
+            </div> : <>
             <label className={'im-drop'+(drag?' dragging':'')+(excelFile?' selected':'')}
               onDragOver={e=>{e.preventDefault();if(!busy)setDrag(true);}}
               onDragLeave={()=>setDrag(false)}
@@ -218,6 +279,11 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
               <strong>{excelFile?.name || 'Drop your Groww order history here'}</strong>
               <span>{excelFile ? (excelFile.size/1024).toFixed(1)+' KB' : 'Excel workbook (.xlsx)'} · <b>{excelFile?'Change file':'Browse files'}</b></span>
             </label>
+            {account.user && !excelFile && !busy && <GmailPicker choose={pick}/>}
+            {account.user && !excelFile && <label className="cn-local">Choose local contract note PDFs
+              <input type="file" accept=".pdf" multiple disabled={busy} onChange={e=>{if(e.target.files.length)pick(Array.from(e.target.files));e.target.value='';}}/>
+            </label>}
+            </>}
             <p className="im-note">Use <strong>Refresh Prices</strong> after import to update Yahoo Finance closing prices.</p>
           </> : <div className="im-csv">
             <label>Broker trades (.csv)<span>{brokerFile?.name || 'Browse files'}</span><input type="file" accept=".csv" disabled={busy} onChange={e=>selectFile(e,'.csv',setBrokerFile)}/></label>
@@ -231,8 +297,8 @@ export default function ImportModal({ onClose, onExcelImport, onCsvImport }) {
           <div className="im-actions">
             {!preview && <button type="button" className="im-mode" onClick={switchMode} disabled={busy}>{mode==='excel'?'Use CSV files':'Use Excel'}</button>}
             <button type="button" className="im-back" disabled={busy} onClick={preview ? ()=>{setPreview(null);setError('');} : close}>{preview?'Back':'Cancel'}</button>
-            <button type="submit" className="im-next" disabled={busy || preview?.conflicts>0 || (mode==='excel' ? !excelFile : !brokerFile || !cmpFile)}>
-              {busy ? 'Working…' : preview ? preview.added ? (preview.mergeInto ? 'Add '+preview.added+(preview.added===1?' trade':' trades') : 'Confirm import') : 'Open report' : account.user ? 'Preview import' : 'Import trades'}
+            <button type="submit" className="im-next" disabled={busy || preview?.conflicts>0 || (mode==='excel' ? !excelFile && !docs.length : !brokerFile || !cmpFile)}>
+              {busy ? 'Working…' : docs.length && !fills.length ? 'Read PDFs' : preview ? preview.added ? (preview.mergeInto ? 'Add '+preview.added+(preview.added===1?' trade':' trades') : 'Confirm import') : 'Open report' : account.user ? 'Preview import' : 'Import trades'}
             </button>
           </div>
         </form>

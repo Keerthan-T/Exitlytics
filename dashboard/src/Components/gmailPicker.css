@@ -1,0 +1,20 @@
+.gm-box {margin-top:12px;display:grid;gap:9px;color:#b9cbe1;font-size:14px;overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr)}
+.gm-box button,.gm-box input {border-radius:9px;border:1px solid #38506b;background:#162940;color:#9cdaff;padding:10px;min-height:42px}
+.gm-box button:enabled:hover {border-color:#73d7c9}
+.gm-box p {margin:0}
+.gm-box input {display:block;color:white;background:#0a1422;width:100%;margin-top:5px;font-size:16px}
+.gm-file {display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,36%);align-items:center;gap:10px;border-top:1px solid #2e4359;padding-top:10px}
+.gm-file span {color:white}
+.gm-file small {display:block;color:#afc2dc}
+.cn-box {padding:15px;background:#0b1728;border:1px solid #365067;border-radius:12px;overflow-wrap:anywhere}
+.cn-box>div:first-child {display:flex;align-items:center;justify-content:space-between}
+.cn-local,.cn-box button {display:block;position:relative;padding:10px 0;color:#8accff;background:none;border:none;cursor:pointer}
+.cn-local input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.cn-local:focus-within {outline:2px solid #6fe2c5}
+.cn-box label,.cn-box small {display:block;margin-top:8px}
+.cn-box small,.cn-box p {color:#bbcee3;margin-bottom:6px}
+.cn-box b {display:block;color:#78e8cf}
+.cn-box input:not([type=checkbox]) {width:100%;display:block;margin:6px 0 12px;padding:10px;border:1px solid #416284;border-radius:8px;background:#14263c;color:#fff}
+.cn-list {max-height:180px;overflow:auto;margin-bottom:12px}
+.cn-list p {border-top:1px solid #30425c;padding:8px 0}
+.cn-box input[type=checkbox],.gm-file input {width:17px;height:17px;vertical-align:middle;accent-color:#6deac6}

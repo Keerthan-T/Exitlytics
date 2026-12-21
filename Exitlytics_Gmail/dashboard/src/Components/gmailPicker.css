@@ -1,0 +1,8 @@
+.gm-box {margin-top:12px;display:grid;gap:9px;color:#b9cbe1;font-size:14px;overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr)}
+.gm-box button,.gm-box input {border-radius:9px;border:1px solid #38506b;background:#162940;color:#9cdaff;padding:10px;min-height:42px}
+.gm-box button:enabled:hover {border-color:#73d7c9}
+.gm-box p {margin:0}
+.gm-box input {display:block;color:white;background:#0a1422;width:100%;margin-top:5px;font-size:16px}
+.gm-file {display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,36%);align-items:center;gap:10px;border-top:1px solid #2e4359;padding-top:10px}
+.gm-file span {color:white}
+.gm-file small {display:block;color:#afc2dc}
