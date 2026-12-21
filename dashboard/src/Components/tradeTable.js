@@ -18,7 +18,7 @@ const price = (v) => v == null || !Number.isFinite(v) ? 'N/A' : `₹${v.toFixed(
 const money = (v) => v == null ? 'N/A' : formatINR(v);
 const signedMoney = (v) => v == null ? 'N/A' : `${v > 0 ? '+' : ''}${formatINR(v)}`;
 
-export default function TradeTable({ trades = [], selectedId, onSelect = () => {}, tableFilter = 'all', setTableFilter = () => {}, onClassificationChange = () => {} }) {
+export default function TradeTable({ clearLedger, trades = [], selectedId, onSelect = () => {}, tableFilter = 'all', setTableFilter = () => {}, onClassificationChange = () => {} }) {
   const scrollRef = useRef(null);
   const selectedRow = useRef(null);
   const headerRef = useRef(null);
@@ -90,7 +90,8 @@ export default function TradeTable({ trades = [], selectedId, onSelect = () => {
           </label>
         </div>
       )}
-      <div className="table-responsive tl-ledger-scroll" ref={scrollRef}>
+      {trades.length > 0 && <div className="x13-swipe">Swipe sideways to see prices and returns →</div>}
+      <div className="table-responsive tl-ledger-scroll" ref={scrollRef} role="region" tabIndex={0} aria-label="Trade ledger">
         <table className="table table-dark table-hover align-middle mb-0 small font-monospace tl-ledger-table">
           <thead ref={headerRef} className="text-uppercase text-secondary"><tr>
             <th scope="col" className="px-3 py-3">Stock</th>
@@ -101,7 +102,8 @@ export default function TradeTable({ trades = [], selectedId, onSelect = () => {
             <th scope="col" className="px-3 py-3 text-center">Verdict</th>
           </tr></thead>
           <tbody>
-            {!trades.length && <tr><td colSpan={6} className="text-center text-secondary py-4">No trades match your filter.</td></tr>}
+            {!trades.length && <tr><td colSpan={6} className="x13-empty"><strong>No matching trades</strong>Try another ticker or clear the search and filters.
+              {clearLedger && <button type="button" onClick={clearLedger}>Show all trades</button>}</td></tr>}
             {trades.map((t) => {
               const isSelected = t.id === selectedId;
               const verdict = VERDICT[t.category] || VERDICT.unknown;

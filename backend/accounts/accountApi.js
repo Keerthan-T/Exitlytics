@@ -23,6 +23,7 @@ function validateReport(report) {
     const orders = report.orders;
     insist(Array.isArray(orders) && orders.length && orders.length <= 50000, 400, 'Choose a report with 1 to 50,000 orders.');
     insist(orders.every(o => object(o) && text(o.symbol, 100) && ['BUY','SELL'].includes(o.type)
+      && ['number','string'].includes(typeof o.qty) && ['number','string'].includes(typeof o.totalValue)
       && Number.isSafeInteger(Number(o.qty)) && Number(o.qty) > 0
       && Number.isFinite(Number(o.totalValue)) && Number(o.totalValue) > 0
       && Object.keys(o).every(key => !['__proto__','constructor','prototype'].includes(key))

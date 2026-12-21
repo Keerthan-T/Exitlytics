@@ -8,7 +8,7 @@ import IpoHistoryPanel from './ipoHistoryPanel';
 
 export default function Home({
   activeTab, setActiveTab, tradesCount, brokerFileName, cmpFileName,
-  onReset, summaryMetrics, filteredTrades, selectedTrade,
+  onReset, summaryMetrics, filteredTrades, selectedTrade, clearLedger,
   setSelectedId, tableFilter, setTableFilter, priceSource,
   keyboardEnabled = true, tradeScope, setTradeScope, scopeCounts, onClassificationChange,
   marketRefreshEnabled, onRefreshPrices, refreshing, marketSnapshot, refreshError,
@@ -63,7 +63,7 @@ export default function Home({
       <div className="tl-dashboard-grid mt-4">
         <div className="tl-ledger-column">
           <div className="tl-ledger-frame">
-            <TradeTable trades={filteredTrades} selectedId={selectedTrade?.id} onSelect={setSelectedId} tableFilter={tableFilter} setTableFilter={setTableFilter} onClassificationChange={onClassificationChange} />
+            <TradeTable clearLedger={clearLedger} trades={filteredTrades} selectedId={selectedTrade?.id} onSelect={setSelectedId} tableFilter={tableFilter} setTableFilter={setTableFilter} onClassificationChange={onClassificationChange} />
           </div>
         </div>
         <div className="tl-chart-column">

@@ -2,6 +2,7 @@ import { loadCache, flushCache } from '../utils/accountCache';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { accountRequest } from '../utils/accountApi';
 import '../styles/accounts.css';
+import '../exitlytics13.css';
 
 const Account = createContext(null);
 export const useAccount = () => useContext(Account);
@@ -147,7 +148,7 @@ export function AccountGate({ children }) {
     };
   }, [enter, state]);
 
-  if (state === undefined) return <div className="ea-loading" role="status">Opening Exitlytics…</div>;
+  if (state === undefined) return <div className="ea-loading" role="status"><div className="x13-load">Opening Exitlytics…<i aria-hidden="true"/><i aria-hidden="true"/><i aria-hidden="true"/></div></div>;
   if (!state) return <SignIn enter={enter} message={message}/>;
 
   async function request(action, body) {

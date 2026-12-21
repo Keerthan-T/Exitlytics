@@ -1,3 +1,4 @@
+import '../exitlytics13.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { Brand, DASHBOARD } from './shared';
 

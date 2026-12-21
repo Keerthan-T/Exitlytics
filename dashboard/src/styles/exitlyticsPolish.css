@@ -1,0 +1,23 @@
+.tl-app .ex-demo-note {
+  margin: 14px var(--exd-gap, 16px) 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #112333; color: #c4d7e8; border: 1px solid #274458;
+  border-radius: 12px; padding: 12px 16px; font: 400 15px/1.5 system-ui;
+}
+.ex-demo-note strong { color: #79ebcc; margin-right: 10px; }
+.ex-demo-note button {
+  flex: none; border: 1px solid #45706f; border-radius: 8px; color: #9bf6df;
+  background: #143338; font: inherit; font-weight: 600; padding: 9px 14px; cursor: pointer;
+}
+.ex-demo-note button:hover { background: #1e484c; }
+.ex-demo-note button:focus-visible { outline: 3px solid #86ceff; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .tl-app .ex-demo-note { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ex-demo-note strong { display: block; }
+  .tl-app .ea-tools .exd-import, .tl-app .ea-tools .ea-avatar, .tl-app .ea-tools .ea-guest { min-width: 44px; min-height: 44px; }
+  .tl-app .exd-search button { min-width: 40px; min-height: 40px; }
+}
+@media (max-width: 359px) {
+  .tl-app .exd-brand { font-size: 20px; gap: 4px; }
+  .tl-app .exd-brand svg { width: 28px; height: 28px; }
+}

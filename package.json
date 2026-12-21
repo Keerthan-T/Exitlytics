@@ -1,0 +1,12 @@
+{
+  "name": "exitlytics-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/exitlytics-dev.cjs",
+    "doctor": "node scripts/exitlytics-dev.cjs --check",
+    "test:exits": "cd dashboard && npm test -- --watchAll=false --runInBand exitlytics.test.js",
+    "check:abc": "node --test backend/tests/abc.test.cjs backend/tests/incremental.test.js",
+    "audit:repo": "node scripts/abc-repo.cjs",
+    "check:build": "cd frontend && npm run build && cd ../dashboard && npm run build"
+  }
+}

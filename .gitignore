@@ -1,0 +1,17 @@
+
+# Exitlytics 13B
+node_modules/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+client_secret*.json
+credentials.json
+*.log
+*.xlsx
+/Exitlytics_ABC/
+/Exitlytics_*.zip

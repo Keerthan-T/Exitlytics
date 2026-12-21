@@ -1,0 +1,39 @@
+{
+  "Exitlytics_Notes": {
+    "README.md": "d4359a237476e12da863f7f4ef48a90384803a461363a7bc3e5b07e37f5fab47",
+    "install.cjs": "f03de7c6a64190b4e996c2ab0b02705a701c65cc0d9d33f0384548be74ac430e",
+    "dashboard/public/exitlytics-pdf/pdf.min.mjs": "0d29c4871eff0b72f3896825f2673ddf7dfbccf815a7095a5d14f5aa68fab0e5",
+    "dashboard/public/exitlytics-pdf/LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "dashboard/public/exitlytics-pdf/pdf.worker.min.mjs": "7fc442c268d107d656755252cf38c422a88e825b7f0caaac6a5f58364dff4179",
+    "dashboard/src/Components/gmailPicker.css": "60fd676028aa7b5066e7f7ec14bc8a0e3a49ac3adbfc73555f5ce5e144058771",
+    "dashboard/src/Components/gmailFiles.js": "527aa9f4ebefec82f584477089f7a522ee2732569bbc0e70f17113f933ac02e7",
+    "dashboard/src/Components/importModal.js": "aae4b57eaee195027c500c4e0779f9071e58161ff46121895682562eb4753095",
+    "dashboard/src/Components/GmailPicker.js": "2c8826c4c1d9d7fb7aaafd621382af0e61cd1cf4b942b8b17c26befbef4e8b58",
+    "dashboard/src/Components/noteReader.js": "1d482439cf003ae9c06fe22efd0a93a909eed6078015ebdf3cc2ef273c75bdc0",
+    "backend/accounts/ledger.js": "c11f8876bb1c499e433f3e76f9f3b5bcc9475a1a3c60f6680b57b4cd4e89f58f"
+  },
+  "Exitlytics_Import": {
+    "README.md": "3ce68dde046d2e02f30e7682f5b547720425f1038ba923f5b0d9c7e30cfb7b4b",
+    "install.cjs": "a14acefb7165f3127ea5957beaa479fc567987d6ef130521a66ce953e4649736",
+    "dashboard/src/app.js": "8a325eabaa29de36a9d7f30209356e39efd09a4b0e8e988387f591159f0d6a27",
+    "dashboard/src/Components/mongoImport.css": "aaeb9b8cbb350493c9ebc8863ed065f7ae9d294150652df21aab806e17f6efd2",
+    "dashboard/src/Components/navbar.js": "7c7dc30712e21df639d172c76aca3e565801df61773751fe3c8726eb175b8738",
+    "dashboard/src/Components/importModal.js": "a53da843ac9906378f359e98a28f9b8a1669c221bfad855d5521fb6d268fd7c3",
+    "dashboard/src/Components/accountAccess.js": "2660620e0d0b4bbded285905724274ee10b0c822c5155850590fc8c43cf3ce69"
+  },
+  "Exitlytics_Gmail": {
+    "README.md": "b7f02bf890617fea027552fe95290afb31c48242ce1f03dd70b765aa645dd769",
+    "install.cjs": "bd02068271b26933eae2dffeae3c50cca1127037ab5e86f946aca801bea408ae",
+    "dashboard/src/Components/gmailPicker.css": "36d20c22d4c51d9f759d970bfb562adcbe30cd9ba981d9cb3564385ed07c2956",
+    "dashboard/src/Components/gmailFiles.js": "cdbe1a8017f6d325b04dcfa145a5f28a765a21f71196f16284590ab799fbeb3b",
+    "dashboard/src/Components/importModal.js": "99fd2a704996912e95ddbe7b15c7858f26e751070ba8bec62909948f9ad5eea6",
+    "dashboard/src/Components/GmailPicker.js": "4b5b2185a20c3f126fabd1a5002667819c914279ef5ab452011f8029aef70b17"
+  },
+  "Exitlytics_Polish": {
+    "polish.css": "70aa7ee63db5ef7972c9e8488f6a356cf749d8fbe42c5c9570882d2d51629a5e",
+    "README.md": "7dd65b187eb61d2b1bd95d6a06cf07a16f83913c8565918f5613e6458ae5c25c",
+    "exitlytics.test.js": "d21c17c5fee134dd3505719778139dc770c7f8a23d05b630000c782aa67443c0",
+    "install.cjs": "dc71e565a3ed35b200c7c6b56a371f0eecedebda4f9c24f30900ddde11bdcffe",
+    "dev.cjs": "05553762c124d27375b14b5443ba7dd35346fb30b8c5310205a233abfa46b6b2"
+  }
+}

@@ -39,6 +39,14 @@ async function start(){
   });
 }
 start().catch(err=>{
- console.error('Startup failed',err.name,err.code||'', 'Check MONGODB_URI, Atlas network access, database user and replica set. Dashboard origin must be http://localhost:3001.');
+ const startupHint=
+   err.message==='Invalid origin' ? 'Check DASHBOARD_ORIGIN in backend/.env.' :
+   !process.env.MONGODB_URI ? 'Set MONGODB_URI in backend/.env.' :
+   err.code===18 || /bad auth|authentication failed/i.test(err.message) ? 'Atlas authentication failed. Check database user and URI encoding.' :
+   err.name==='MongooseServerSelectionError' ? 'No MongoDB server selected. Check cluster status, current IP access, DNS and network.' :
+   err.name==='MongoParseError' ? 'Check the format of MONGODB_URI.' :
+   err.message==='Use Atlas or a MongoDB replica set.' ? err.message :
+   'Check backend configuration and database availability.';
+ console.error('Startup failed',err.name,err.code||'',startupHint);
  process.exitCode=1;
 });

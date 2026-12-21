@@ -1,3 +1,4 @@
+import './styles/exitlyticsPolish.css';
 import { AccountGate, useAccount } from './Components/accountAccess';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from './Components/navbar';
@@ -145,6 +146,12 @@ export default function App() {
 
 function ReportApp() {
   const account = useAccount();
+  const [notice, setNotice] = useState(null);
+  useEffect(() => {
+    if (!notice || notice.error) return undefined;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [initial] = useState(() => prepareReport(account.report));
   const { rawTransactions, isExcelMode, csvTrades, brokerFileName } = initial;
   const [searchQuery, setSearchQuery] = useState('');
@@ -196,7 +203,8 @@ function ReportApp() {
   };
   const changeClassification = async (id, value) => {
     try { await account.classify(id, value); }
-    catch (err) { window.alert(err.message); return; }
+    catch (err) { setNotice({ error:true, text:err.message }); return; }
+    setNotice({text:account.saved ? 'Classification saved.' : 'Classification updated for this session.'});
     setClassOverrides((previous) => {
       const next = { ...previous };
       if (value === 'auto') delete next[id];
@@ -228,7 +236,11 @@ function ReportApp() {
     setRefreshing(true);
     setRefreshError('');
     try {
-      const fresh = await fetchMarketPrices(rawTransactions, controller.signal);
+      const timeout = setTimeout(() => controller.abort(), 90000);
+      let fresh;
+      try { fresh = await fetchMarketPrices(rawTransactions, controller.signal); }
+      finally { clearTimeout(timeout); }
+      if (controller.signal.aborted) throw new Error('Price refresh timed out.');
       if (refreshRef.current !== controller) return;
       const snapshot = resolveMarketSnapshot(rawTransactions, fresh);
       if (!snapshot) throw new Error('No usable market prices returned.');
@@ -239,7 +251,7 @@ function ReportApp() {
       setPriceSource('Yahoo Finance — daily closing price, not live');
     } catch (error) {
       if (refreshRef.current !== controller) return;
-      setRefreshError(error instanceof TypeError
+      setRefreshError(controller.signal.aborted ? 'Price refresh timed out.' : error instanceof TypeError
         ? 'Cannot reach market backend. Start it with npm start and check the dashboard origin.'
         : (error.message || 'Market refresh failed.'));
     } finally {
@@ -258,11 +270,15 @@ function ReportApp() {
     : priceSource;
 
   const handleReset = async () => {
-    try { await account.reset(); } catch (err) { window.alert(err.message); }
+    try { await account.reset(); } catch (err) { setNotice({ error:true, text:err.message }); }
   };
   const handleImportClick = () => setIsImportModalOpen(true);
   const handleExcelImport = async (file) => {
     if (!file || !/\.xlsx$/i.test(file.name)) throw new Error('Select a Groww order history .xlsx file.');
+    if (file.size === 0) throw new Error('This workbook is empty. Choose the downloaded Groww order history.');
+    const signature = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (signature[0] !== 80 || signature[1] !== 75 || signature[2] !== 3 || signature[3] !== 4)
+      throw new Error('This is not a readable XLSX workbook. Export a fresh copy from Groww.');
     const transactions = await parseGrowwExcel(file);
     const cached = resolveMarketSnapshot(transactions);
     const prices = (cached?.prices || {});
@@ -282,12 +298,27 @@ function ReportApp() {
 
   return (
     <div className="tl-app">
+      {notice && <div className="x13-notice" role={notice.error ? 'alert' : 'status'}>
+        <span>{notice.text}</span><button type="button" onClick={() => setNotice(null)}>Dismiss</button>
+      </div>}
       <Navbar searchQuery={activeTab === 'journal' ? journalSearch : searchQuery}
         setSearchQuery={activeTab === 'journal' ? setJournalSearch : setSearchQuery}
         onImportClick={handleImportClick} />
 
+      {!account.report && (
+        <aside className="ex-demo-note" aria-label="Demo mode">
+          <div><strong>Sample portfolio</strong>
+            {account.user
+              ? (account.reports?.length ? 'Open a saved portfolio from your account menu or import trades.' : 'Import your first workbook to see your own trades.')
+              : 'Guest imports last only for this session. Sign in to save a portfolio.'}
+          </div>
+          <button type="button" aria-haspopup="dialog" onClick={handleImportClick}>Import workbook</button>
+        </aside>
+      )}
+
       {/* One Home component for both data sources. */}
       <Home
+        clearLedger={() => changeScope('all')}
         journalTrades={classifiedTrades} journalSearch={journalSearch} setJournalSearch={setJournalSearch}
         activeTab={activeTab} setActiveTab={setActiveTab}
         tradesCount={isExcelMode ? rawTransactions.length : trades.length}
