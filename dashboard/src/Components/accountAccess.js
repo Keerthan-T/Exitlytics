@@ -45,7 +45,7 @@ function SignIn({ enter, message }) {
 
   return <main className="ea-entry">
     <header>
-      <a className="ea-logo" href="http://localhost:3000/" aria-label="Exitlytics home">
+      <a className="ea-logo" href={process.env.NODE_ENV === 'production' ? '/' : 'http://localhost:3000/'} aria-label="Exitlytics home">
         <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
           <path fill="#68f0ca" d="M4 32 13 23h9l-9 9zM4 20l9-9h9l-9 9z"/>
           <path fill="#75bcff" d="M24 6h13v13l-4.2-4.2L19 28.6l-4.6-4.5 13.9-13.9z"/>

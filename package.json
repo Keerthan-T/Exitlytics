@@ -7,6 +7,9 @@
     "test:exits": "cd dashboard && npm test -- --watchAll=false --runInBand exitlytics.test.js",
     "check:abc": "node --test backend/tests/abc.test.cjs backend/tests/incremental.test.js",
     "audit:repo": "node scripts/abc-repo.cjs",
-    "check:build": "cd frontend && npm run build && cd ../dashboard && npm run build"
+    "check:build": "npm run build:deploy",
+    "check:assets": "node scripts/check-assets.cjs",
+    "check:deploy": "node --test backend/tests/production.test.cjs",
+    "build:deploy": "node scripts/build-deploy.cjs"
   }
 }

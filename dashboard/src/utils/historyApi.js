@@ -1,4 +1,4 @@
-const BASE_URL = (process.env.REACT_APP_MARKET_API_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
+const BASE_URL = process.env.NODE_ENV === 'production' ? '' : (process.env.REACT_APP_MARKET_API_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
 const validDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
 
 export async function fetchExitHistory(plan, signal) {

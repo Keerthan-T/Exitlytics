@@ -100,7 +100,7 @@ export function parseNote(pages) {
 }
 export async function readNote(file,password){
   if(!file || !file.size || file.size>8388608)throw new Error('Choose a PDF up to 8 MB.');
-  const path='/exitlytics-pdf/';
+  const path=(process.env.PUBLIC_URL || '') + '/exitlytics-pdf/';
   let pdf;
   try {pdf=await import(/* webpackIgnore: true */ path+'pdf.min.mjs');}
   catch {throw new Error('Cannot load local PDF reader. Restart the dashboard and use a current browser.');}

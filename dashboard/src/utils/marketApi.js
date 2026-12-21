@@ -1,5 +1,5 @@
 // Keep the provider and network logic separate from dashboard calculations.
-const BASE_URL = (process.env.REACT_APP_MARKET_API_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
+const BASE_URL = process.env.NODE_ENV === 'production' ? '' : (process.env.REACT_APP_MARKET_API_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
 
 export function buildSecurities(transactions) {
   const bySymbol = new Map();

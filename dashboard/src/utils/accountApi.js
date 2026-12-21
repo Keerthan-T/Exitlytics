@@ -1,6 +1,6 @@
 // Keep the cookie on the same hostname as the dashboard, even though the ports differ.
 const host = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
-const endpoint = 'http://' + host + ':3002/api/account/';
+const endpoint = process.env.NODE_ENV === 'production' ? '/api/account/' : 'http://' + host + ':3002/api/account/';
 
 export async function accountRequest(action, data, scope) {
   const headers = { 'X-Exitlytics': 'dashboard' };
@@ -15,7 +15,7 @@ export async function accountRequest(action, data, scope) {
       body: data ? JSON.stringify(data) : undefined
     });
     if (!response.headers.get('content-type')?.includes('application/json')) {
-      throw new Error('Account API missing. Restart the updated backend on port 3002.');
+      throw new Error('Account service unavailable. Check the server and try again.');
     }
     const result = await response.json();
     if (!response.ok) {
@@ -26,7 +26,7 @@ export async function accountRequest(action, data, scope) {
     return result;
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('Request timed out. Reload to check the saved state.');
-    if (error instanceof TypeError) throw new Error('Cannot reach accounts. Start the backend on port 3002 and use http://localhost:3001.');
+    if (error instanceof TypeError) throw new Error('Cannot reach accounts. Check your connection and retry.');
     throw error;
   } finally { clearTimeout(timeout); }
 }

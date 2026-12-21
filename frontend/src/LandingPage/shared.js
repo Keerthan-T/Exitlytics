@@ -1,7 +1,7 @@
 import React from 'react';
 
 // Change this address if the dashboard runs on a different port or host.
-export const DASHBOARD = 'http://localhost:3001/';
+export const DASHBOARD = process.env.NODE_ENV === 'production' ? '/dashboard/' : 'http://localhost:3001/';
 
 export function Brand() {
   return <a className="xl-wordmark" href="#top" aria-label="Exitlytics home">

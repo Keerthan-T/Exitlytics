@@ -4,7 +4,7 @@ import '../styles/exitlyticsDashboard.css';
 import { AccountMenu } from './accountAccess';
 
 // The landing page runs separately. Opening it in another tab keeps the current report in memory.
-const LANDING_URL = 'http://localhost:3000/';
+const LANDING_URL = process.env.NODE_ENV === 'production' ? '/' : 'http://localhost:3000/';
 
 export default function Navbar({ searchQuery = '', setSearchQuery, onImportClick }) {
   const search = useRef(null);

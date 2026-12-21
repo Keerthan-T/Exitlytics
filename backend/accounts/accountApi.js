@@ -168,7 +168,9 @@ function createAccountApi({ models, origin='http://localhost:3001', clock=Date.n
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Vary','Origin');
     try {
-      insist(req.headers.origin === origin, 403, 'Use the configured dashboard origin.');
+      const localRead = origin.startsWith('https://') && req.method==='GET' &&
+        req.headers.origin===undefined && req.headers['sec-fetch-site']==='same-origin';
+      insist(localRead || req.headers.origin === origin, 403, 'Use the configured dashboard origin.');
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials','true');
       res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
@@ -182,7 +184,7 @@ function createAccountApi({ models, origin='http://localhost:3001', clock=Date.n
         .find(v => v.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
       const tokenHash = digest(rawToken);
       const setCookie = (token, seconds) => res.setHeader('Set-Cookie',
-        COOKIE + '=' + token + '; Path=' + PREFIX + '; HttpOnly; SameSite=Strict; Max-Age=' + seconds);
+        COOKIE + '=' + token + '; Path=' + PREFIX + '; HttpOnly; SameSite=Strict; Max-Age=' + seconds + (origin.startsWith('https://') ? '; Secure' : ''));
       if (path==='signup' || path==='login'){
         const owner=await authenticate(body,path==='signup',req.socket.remoteAddress);
         const token=id();
