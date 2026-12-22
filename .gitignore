@@ -15,3 +15,5 @@ credentials.json
 *.xlsx
 /Exitlytics_ABC/
 /Exitlytics_*.zip
+
+/Exitlytics_*/
