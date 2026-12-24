@@ -45,3 +45,22 @@
   .tl-app .tl-ledger-table:has(.x13-empty){white-space:normal;min-width:0;table-layout:fixed}
   .tl-app .tl-ledger-table:has(.x13-empty) thead{display:none}
 }
+
+/* Exitlytics row classification */
+.tl-app .xl-verdict-actions {display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-width:132px}
+.tl-app .xl-verdict-actions .tl-class-menu-button {width:36px;height:36px;flex:none;border:1px solid #354961;color:#c9d9ed;background:#17263a;border-radius:8px}
+.tl-app .xl-verdict-actions .tl-class-menu-button:is(:hover,[aria-expanded=true]) {color:#81efce;background:#1a393b;border-color:#438278}
+dialog.xl-row-editor {position:fixed;inset:auto;margin:0;padding:10px;box-sizing:border-box;width:min(284px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;border:1px solid #3c526e;border-radius:13px;background:#101d2e;color:#eef6ff;font:15px/1.4 system-ui;box-shadow:0 14px 40px #02081570;white-space:normal}
+dialog.xl-row-editor::backdrop {background:#02081238}
+.xl-row-editor header,.xl-row-editor .xl-row-choice {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.xl-row-editor header {padding-left:10px;overflow-wrap:anywhere;margin-bottom:6px}
+.xl-row-editor button {font:inherit;color:inherit;border:0;background:transparent;cursor:pointer;min-height:44px;border-radius:7px}
+.xl-row-editor header button {font-size:22px;min-width:44px;color:#bdcddd}
+.xl-row-editor .xl-row-choice {width:100%;padding:8px 12px;text-align:left}
+.xl-row-editor button:hover {background:#1c3049}
+.xl-row-editor button[aria-pressed=true] {background:#163b3b;color:#8af1d5;font-weight:650}
+.xl-row-editor button:focus-visible {outline:2px solid #88caff;outline-offset:-2px}
+.xl-row-editor button:disabled {opacity:.65;cursor:wait}
+.xl-row-editor p {font-size:13px;color:#aec1d5;margin:10px;overflow-wrap:anywhere}
+.xl-row-editor [role=alert] {color:#ffb8ad}
+@media(max-width:760px){.tl-app .xl-verdict-actions .tl-class-menu-button {width:44px;height:44px}}

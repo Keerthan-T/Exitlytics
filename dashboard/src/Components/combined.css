@@ -1,0 +1,24 @@
+.tl-app .cb-launch,.cb-panel button,.cb-panel select,.cb-panel input[type=search]{background:#16263a;color:#edf5ff;border:1px solid #394f6b;border-radius:8px;padding:9px 13px;min-height:42px;font:600 14px/1.4 system-ui;cursor:pointer}
+.tl-app .cb-launch{display:block;margin:14px var(--exd-gap,16px) 0 auto;color:#8ef2d6;border-color:#356e68}
+dialog.cb-panel{box-sizing:border-box;width:min(940px,96vw);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:#0b1524;color:#eef5ff;border:1px solid #345069;padding:0 22px 24px;border-radius:16px;font:15px/1.5 system-ui}
+.cb-panel::backdrop{background:#030913c9}
+.cb-panel header,.cb-panel .cb-tools,.cb-totals,.cb-source .cb-fill{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cb-panel header{justify-content:space-between;position:sticky;top:0;background:#0b1524;padding:16px 0;z-index:2}
+.cb-panel h2{font-size:21px;margin:0;font-weight:700}
+.cb-panel p{color:#b7c9dd;margin:12px 0}
+.cb-panel [role=alert]{color:#ffc39d}
+.cb-panel .cb-main,.cb-panel button[aria-pressed=true]{background:#78e2c4;color:#072b24}
+.cb-panel button:disabled{opacity:.5;cursor:default}
+.cb-panel .cb-picks label,.cb-group{display:block;margin:8px 0;padding:13px;background:#122135;border-radius:9px;overflow-wrap:anywhere}
+.cb-panel .cb-picks label,.cb-panel summary{cursor:pointer}
+.cb-panel input[type=checkbox]{margin-right:10px;width:17px;height:17px;accent-color:#58dbbc;vertical-align:middle}
+.cb-panel small{color:#f5cb88}
+.cb-panel .cb-tools input{flex:1;min-width:165px;width:100%;cursor:text}
+.cb-panel .cb-totals{justify-content:space-between;padding:10px 0;color:#9be9d2}
+.cb-group>summary span,.cb-group>summary strong{margin-left:20px}
+.cb-group>summary strong{float:right}
+.cb-source{padding:16px 4px 4px;margin-top:12px;border-top:1px solid #36506b}
+.cb-source select{margin-left:auto}
+.cb-source .cb-fill{justify-content:space-between;padding:6px 0;font-variant-numeric:tabular-nums}
+.cb-panel :focus-visible,.cb-launch:focus-visible{outline:3px solid #8ecaff;outline-offset:2px}
+@media(max-width:680px){dialog.cb-panel{padding:0 12px 14px}.cb-panel h2{font-size:17px}.cb-group>summary span,.cb-group>summary strong{display:block;float:none;margin:6px 0 0}.cb-panel .cb-tools input,.cb-panel select{font-size:16px}.cb-panel header{gap:4px}}

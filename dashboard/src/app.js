@@ -3,6 +3,7 @@ import { AccountGate, useAccount } from './Components/accountAccess';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from './Components/navbar';
 import Home from './Components/home';
+import CombinedBooks from './Components/CombinedBooks';
 import Footer from './Components/footer';
 import ImportModal from './Components/importModal';
 import { calculateStockAnalytics } from './utils/tradeCalculations';
@@ -203,7 +204,7 @@ function ReportApp() {
   };
   const changeClassification = async (id, value) => {
     try { await account.classify(id, value); }
-    catch (err) { setNotice({ error:true, text:err.message }); return; }
+    catch (err) { setNotice({ error:true, text:err.message }); return false; }
     setNotice({text:account.saved ? 'Classification saved.' : 'Classification updated for this session.'});
     setClassOverrides((previous) => {
       const next = { ...previous };
@@ -317,6 +318,12 @@ function ReportApp() {
       )}
 
       {/* One Home component for both data sources. */}
+      <CombinedBooks onSaved={(key,value)=>setClassOverrides(previous=>{
+        const next={...previous};
+        if(value==='auto') delete next[key];
+        else next[key]=value;
+        return next;
+      })}/>
       <Home
         clearLedger={() => changeScope('all')}
         journalTrades={classifiedTrades} journalSearch={journalSearch} setJournalSearch={setJournalSearch}

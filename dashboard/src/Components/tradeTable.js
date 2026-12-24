@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Layers, MoreHorizontal } from 'lucide-react';
 import { formatINR } from '../utils/formatINR';
 
@@ -23,6 +23,77 @@ export default function TradeTable({ clearLedger, trades = [], selectedId, onSel
   const selectedRow = useRef(null);
   const headerRef = useRef(null);
   const [classificationOpen, setClassificationOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const preserve = useRef(null);
+  const dialogRef = useRef(null);
+  const openedFrom = useRef(null);
+  const edited = editing === null ? null : trades.find(t => t.id === editing);
+  const currentType = edited?.classificationManual ? edited.tradeKind : 'auto';
+
+  function editRow(event, trade) {
+    event.stopPropagation();
+    openedFrom.current = event.currentTarget;
+    setClassificationOpen(false);
+    setSaveError('');
+    setEditing(trade.id);
+  }
+
+  function dismissEditor() {
+    dialogRef.current?.close();
+    setEditing(null);
+  }
+
+  useLayoutEffect(() => {
+    if (!edited) return undefined;
+    const panel = dialogRef.current;
+    const anchor = openedFrom.current;
+    if (!panel || !anchor) return undefined;
+    function place() {
+      const box = anchor.getBoundingClientRect();
+      const width = panel.offsetWidth;
+      const height = panel.offsetHeight;
+      const left = Math.max(10, Math.min(box.right - width, window.innerWidth - width - 10));
+      const above = box.top - height - 6;
+      const below = box.bottom + 6;
+      const limit = window.innerHeight - height - 10;
+      const top = Math.max(10, below <= limit ? below : above >= 10 ? above : limit);
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+    }
+    if (!panel.open) panel.showModal();
+    place();
+    panel.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      if (panel.open) panel.close();
+    };
+  }, [edited, saveError]);
+
+  async function chooseType(value) {
+    if (!edited || saving) return;
+    if (value === currentType) { dismissEditor(); return; }
+    const container = scrollRef.current;
+    const marker = { id: edited.id, top: container.scrollTop, left: container.scrollLeft,
+      index: trades.findIndex(t => t.id === edited.id), value };
+    preserve.current = marker;
+    setSaving(true);
+    try {
+      const result = await onClassificationChange(edited.id, value);
+      if (result === false) {
+        preserve.current = null;
+        setSaveError('Could not save this change. Try again or close to see the error.');
+        return;
+      }
+      dismissEditor();
+    } catch (err) {
+      preserve.current = null;
+      setSaveError(err.message || 'Could not save this classification.');
+    } finally { setSaving(false); }
+  }
+
   const activeTrade = trades.find((trade) => trade.id === selectedId);
 
   // Close the small editor when keyboard navigation, search, or tabs change the selection.
@@ -30,9 +101,25 @@ export default function TradeTable({ clearLedger, trades = [], selectedId, onSel
 
 
   // Scroll only the table, not the entire webpage.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = scrollRef.current;
     const row = selectedRow.current;
+    const marker = preserve.current;
+    if (marker && container) {
+      const changed = trades.find(t => t.id === marker.id);
+      if (!changed || (marker.value === 'auto' ? !changed.classificationManual :
+          changed.classificationManual && changed.tradeKind === marker.value)) {
+        preserve.current = null;
+        container.scrollTop = marker.top;
+        container.scrollLeft = marker.left;
+        if (!changed) {
+          const buttons = container.querySelectorAll('[data-classify-row]');
+          const target = buttons[Math.min(marker.index, buttons.length - 1)] || container;
+          target.focus({preventScroll:true});
+        }
+      }
+      return;
+    }
     if (!container || !row) return;
     // If the user is navigating from a row button, move keyboard focus as well.
     if (container.contains(document.activeElement) && document.activeElement?.matches('[data-stock-select]')) {
@@ -90,6 +177,27 @@ export default function TradeTable({ clearLedger, trades = [], selectedId, onSel
           </label>
         </div>
       )}
+      {edited && <dialog className="xl-row-editor" ref={dialogRef} aria-labelledby="xl-row-title"
+        onCancel={event => { event.preventDefault(); if (!saving) dismissEditor(); }}
+        onClick={event => {
+          if (event.target !== event.currentTarget || saving) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right ||
+              event.clientY < rect.top || event.clientY > rect.bottom) dismissEditor();
+        }}>
+        <header><strong id="xl-row-title">{edited.symbol} · Trade type</strong>
+          <button type="button" aria-label="Close classification" disabled={saving} onClick={dismissEditor}>×</button>
+        </header>
+        {[['auto', 'Automatic'], ['ipo', 'IPO'], ['stock', 'Regular stock']].map(([value, title]) => (
+          <button key={value} type="button" className="xl-row-choice" aria-pressed={currentType === value}
+            disabled={saving} onClick={() => chooseType(value)}>
+            {title}<span aria-hidden="true">{currentType === value ? '✓' : ''}</span>
+          </button>
+        ))}
+        {saving && <p role="status">Saving…</p>}
+        {!!saveError && <p role="alert">{saveError}</p>}
+        {!saving && !saveError && <p>Automatic uses the IPO estimate. The selling verdict stays unchanged.</p>}
+      </dialog>}
       {trades.length > 0 && <div className="x13-swipe">Swipe sideways to see prices and returns →</div>}
       <div className="table-responsive tl-ledger-scroll" ref={scrollRef} role="region" tabIndex={0} aria-label="Trade ledger">
         <table className="table table-dark table-hover align-middle mb-0 small font-monospace tl-ledger-table">
@@ -128,7 +236,14 @@ export default function TradeTable({ clearLedger, trades = [], selectedId, onSel
                   <td className="px-3 py-3 text-end fw-bold text-info">{price(t.currentPrice)}</td>
                   <td className={`px-3 py-3 text-end fw-bold ${realized > 0 ? 'text-success' : realized < 0 ? 'text-danger' : 'text-secondary'}`}>{signedMoney(realized)}</td>
                   <td className="px-3 py-3 text-end fw-bold text-warning">{money(t.missedProfit)}</td>
-                  <td className="px-3 py-3 text-center"><span className={`badge rounded-pill border px-2 py-1 fw-semibold font-sans ${verdict.className}`}>{verdict.label}</span></td>
+                  <td className="px-3 py-3 text-center"><div className="xl-verdict-actions"><span className={`badge rounded-pill border px-2 py-1 fw-semibold font-sans ${verdict.className}`}>{verdict.label}</span>
+                    <button type="button" className="tl-class-menu-button" data-classify-row
+                      aria-haspopup="dialog" aria-expanded={editing === t.id}
+                      aria-label={'Change trade type for ' + t.symbol} title={'Change trade type for ' + t.symbol}
+                      onClick={event => editRow(event, t)}>
+                      <MoreHorizontal size={19} aria-hidden="true" />
+                    </button>
+                  </div></td>
                 </tr>
               );
             })}

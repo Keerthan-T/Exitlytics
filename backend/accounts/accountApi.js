@@ -123,6 +123,7 @@ function createAccountApi({ models, origin='http://localhost:3001', clock=Date.n
   const state=async (auth,tx)=>({...await store.workspace(auth.owner,tx),scope:auth.scope,expires:+auth.expires});
   async function update(auth,path,body,tx) {
     const owner=auth.owner;
+    if (path==='combined') return require('./combined.cjs')(models,store,owner,body.ids,tx);
     if (path==='preview' || path==='report') {
       const report=validateReport(body.report);
       if(report.type==='groww' && !body.mergeInto && body.report.portfolioName!==undefined){
@@ -208,7 +209,7 @@ function createAccountApi({ models, origin='http://localhost:3001', clock=Date.n
         setCookie('',0);
         return send(200,{ok:true});
       }
-      insist(['preview','report','rename','open','delete','demo','note','classify','undo','cache'].includes(path),404,'Unknown route.');
+      insist(['preview','report','rename','open','delete','demo','note','classify','undo','cache','combined'].includes(path),404,'Unknown route.');
       const result=await db.transaction(async tx=>{
         insist(await Session.exists(valid).session(tx),401,'Session expired.');
         return update(auth,path,body,tx);

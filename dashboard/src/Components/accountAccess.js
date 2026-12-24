@@ -176,6 +176,8 @@ export function AccountGate({ children }) {
   const saved = Boolean(state.user && state.report);
   const access = {
     ...state, saved,
+    combine: ids => request('combined',{ids}),
+    classifySource: (reportId,key,value) => request('classify',{reportId,key,value}),
     preview: (report,mergeInto) => request('preview',{report,mergeInto}),
     undo: batch => move('undo',{reportId:state.report.id,batch}),
     saveReport: (report, mergeInto, token) => state.user ? move('report', { report,mergeInto,token })
