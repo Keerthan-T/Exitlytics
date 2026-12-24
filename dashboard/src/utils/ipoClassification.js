@@ -33,9 +33,33 @@ export function classifyOrders(orders, rules = IPO_RULES) {
   }
   if (remaining !== 0) return normal('Position not fully exited.');
   const days = dayIndex(sales[sales.length - 1].date) - firstDay;
-  if (!Number.isFinite(cost) || cost < rules.minCost || cost > rules.maxCost) return normal('Acquisition cost outside the estimated single-lot range.');
-  if (days < 0 || days > rules.maxDays) return normal('Full exit was outside the seven-calendar-day window.');
-  return { kind: 'ipo', reason: `Probable IPO: ₹${cost.toFixed(2)} initial cost; full exit in ${days} calendar day(s).`, cost, days };
+  // Exitlytics: repeated lots and phased exits
+  const inRange = amount => Number.isFinite(amount) && amount >= rules.minCost && amount <= rules.maxCost;
+  const quick = days >= 0 && days <= rules.maxDays;
+  if (quick && inRange(cost)) {
+    return { kind: 'ipo', reason: 'Probable IPO: single-lot cost and full exit within ' + rules.maxDays + ' days.', cost, days };
+  }
+
+  // Extra evidence for exceptions only. Interpret 15:30 in India regardless of browser timezone.
+  const first = buys[0];
+  const stamp = new Date(first.date).getTime();
+  const atClose = (stamp + 330 * 60000) % DAY === (15 * 60 + 30) * 60000;
+  const sameLots = buys.every(b =>
+    new Date(b.date).getTime() === stamp && b.qty === first.qty &&
+    inRange(Number(b.totalValue)) && Math.round(Number(b.totalValue)*100) === Math.round(Number(first.totalValue)*100));
+  const firstExit = dayIndex(sales[0].date) - firstDay;
+  if (atClose && sameLots && firstExit >= 1 && firstExit <= rules.maxDays) {
+    const earlyQty = sales.reduce((n,s) => n + (dayIndex(s.date)-firstDay <= rules.maxDays ? s.qty : 0), 0);
+    const bought = first.qty * buys.length;
+    // Only extend the window if most shares sold early and the entire position closed within 30 days.
+    if (quick || (days <= 30 && earlyQty * 2 > bought)) {
+      return {kind:'ipo', cost, days, reason:'Probable IPO: ' + buys.length +
+        ' matching lot(s) at 15:30 IST, ' + earlyQty + '/' + bought + ' sold within ' +
+        rules.maxDays + ' days, full exit in ' + days + ' days.'};
+    }
+  }
+  if (!inRange(cost)) return normal('Cost outside the single-lot range without matching allocation rows.');
+  return normal('Exit timing outside the estimated IPO window.');
 }
 
 export function indexOrdersBySymbol(orders) {

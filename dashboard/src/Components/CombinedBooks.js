@@ -62,7 +62,7 @@ export default function CombinedBooks({onSaved}) {
             <button type="button" key={key} aria-pressed={mode===key} onClick={()=>tab(key)}>{name}</button>)}
           <input type="search" aria-label="Search symbol or portfolio" placeholder="Symbol or portfolio" value={query} onChange={e=>search(e.target.value)}/>
         </div>
-        <p>Automatic detection estimates one lot sold within 7 days. Use Review / regular for open or late exits. Changing a classification saves it to that original portfolio for the entire ticker.</p>
+        <p>Estimates include matching lots at 15:30 IST and some split exits within 30 days. Check Review / regular for other positions. Changing a classification saves it to that original portfolio for the entire ticker.</p>
         <div className="cb-totals"><strong>{groups.length} symbols · {totals.count} account positions</strong>
           <span>Buy value <b>{money(totals.cost)}</b></span><span>Realized <b>{money(totals.profit)}</b></span>
         </div>
